@@ -100,6 +100,8 @@ class SyncManager extends EventEmitter {
     this.skipped = 0
     this.quotaFull = false
     this.quotaPending = 0
+    this.retenues = 0 // suppressions en masse qui attendent un choix
+    this._suppressions = 'retenir'
     this.server = null
     this._cles = null
     this._client = null
@@ -137,6 +139,7 @@ class SyncManager extends EventEmitter {
       skipped: this.skipped,
       quotaFull: this.quotaFull,
       quotaPending: this.quotaPending,
+      heldDeletions: this.retenues,
       server: this.server,
     }
   }
@@ -213,6 +216,12 @@ class SyncManager extends EventEmitter {
     })
   }
 
+  // Choix de l'utilisateur sur les suppressions retenues : les faire partout, ou remettre les notes.
+  trancherSuppressions(faire) {
+    this._suppressions = faire ? 'accepter' : 'annuler'
+    this._scheduleSync()
+  }
+
   // Déclencheur externe (réveil, autre appareil), même effet que le watcher.
   triggerSync() { this._scheduleSync() }
 
@@ -283,7 +292,9 @@ class SyncManager extends EventEmitter {
       base: chargerBaseChaine(this.vaultPath),
       log: (action, p) => this.emit('vault-event', { kind: `sync-${action}`, path: action === 'undecryptable' ? null : p }),
       signal,
+      suppressions: this._suppressions,
     })
+    this._suppressions = 'retenir' // un choix ne vaut que pour un cycle
     signal.throwIfAborted() // arrêté pendant le cycle : la base n'est pas réécrite
     sauverBaseChaine(this.vaultPath, r.base)
     const { ops } = r
@@ -292,6 +303,9 @@ class SyncManager extends EventEmitter {
     this.notMarkdown = ops.horsFormat.length
     this.tooLarge = ops.tropGros.length
     this.notWritten = ops.sautes.length
+    const retenues = ops.retenus.length
+    if (retenues && !this.retenues) this.emit('deletions-held', retenues)
+    this.retenues = retenues
     this.server = r.serveur
     // Casier plein : un seul événement à l'entrée dans cet état, pas un par cycle.
     const plein = ops.quota.length > 0

@@ -91,8 +91,8 @@ function appareil(serveur, nom, vault) {
       a.cles = await preparer(S);
       a.client = clientDe(a.cles, { serverUrl: URL_SERVEUR, deviceId: nom, fetch: serveur.fetch });
     },
-    async sync() {
-      const r = await synchroniserChaine({ vault: a.vault, client: a.client, cles: a.cles, base: a.base });
+    async sync(options = {}) {
+      const r = await synchroniserChaine({ vault: a.vault, client: a.client, cles: a.cles, base: a.base, ...options });
       a.base = r.base;
       return r.ops;
     },
@@ -1033,4 +1033,57 @@ test("bloc annoncé vivant mais absent du serveur : signalé, sans relance", asy
   assert.deepEqual(ops.manquants, ["Perdu.md"]);
   assert.deepEqual(ops.relancer, []);
   assert.deepEqual(ops.get, ["Bon.md"]);
+});
+
+const trente = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`Dossier/n${i}.md`, `note ${i}\n`]));
+
+test("dossier vidé par erreur : rien n'est supprimé sans un choix, le reste se synchronise, « annuler » remet tout", async () => {
+  const { serveur, A, B } = await deuxMac(trente);
+  for (const c of Object.keys(trente)) A.vault.remove(c);
+  A.vault.writeClear("Nouvelle.md", Buffer.from("neuve\n"));
+  for (let i = 0; i < 2; i++) {
+    const ops = await A.sync();
+    assert.equal(ops.retenus.length, 30);
+    assert.equal(ops.del.length, 0);
+  }
+  assert.equal(vivants(serveur, A.cles.id), 31);
+  await B.sync();
+  assert.equal(B.vault.chemins().length, 31);
+  await A.sync({ suppressions: "annuler" });
+  assert.equal(A.vault.chemins().length, 31);
+  assert.equal(A.vault.texte("Dossier/n3.md"), "note 3\n");
+  assert.equal((await A.sync()).retenus.length, 0);
+});
+
+test("suppressions en masse venues d'un autre appareil : retenues ici, puis acceptées ou annulées", async () => {
+  const { serveur, A, B } = await deuxMac(trente);
+  for (const c of Object.keys(trente)) A.vault.remove(c);
+  assert.equal((await A.sync({ suppressions: "accepter" })).del.length, 30);
+  const ops = await B.sync();
+  assert.equal(ops.retenus.length, 30);
+  assert.equal(B.vault.chemins().length, 30);
+  assert.equal((await B.sync({ suppressions: "annuler" })).put.length, 30);
+  assert.equal(vivants(serveur, B.cles.id), 30);
+  for (const c of Object.keys(trente)) A.vault.absent(c) || A.vault.remove(c);
+  await A.sync();
+  assert.equal(A.vault.chemins().length, 30, "remises partout");
+  for (const c of Object.keys(trente)) A.vault.remove(c);
+  await A.sync({ suppressions: "accepter" });
+  assert.equal((await B.sync({ suppressions: "accepter" })).removeLocal.length, 30);
+  assert.equal(B.vault.chemins().length, 0);
+});
+
+test("un dossier renommé n'est pas une suppression en masse ; quelques suppressions passent", async () => {
+  const { A, B } = await deuxMac(trente);
+  for (const [c, texte] of Object.entries(trente)) {
+    A.vault.remove(c);
+    A.vault.writeClear(c.replace("Dossier", "Archives"), Buffer.from(texte));
+  }
+  const ops = await A.sync();
+  assert.equal(ops.retenus.length, 0);
+  assert.equal(ops.del.length, 30);
+  assert.equal((await B.sync()).retenus.length, 0);
+  assert.ok(B.vault.chemins().every((c) => c.startsWith("Archives/")));
+  for (let i = 0; i < 3; i++) B.vault.remove(`Archives/n${i}.md`);
+  assert.equal((await B.sync()).del.length, 3);
 });

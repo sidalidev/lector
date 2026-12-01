@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.1 (unreleased)
+
+### Mac
+- The window shows the app that ships inside the signed Mac app, never code from the server: a hacked server cannot change what reads your notes or your key.
+- Deleting many notes at once (a folder emptied or moved by mistake, a faulty device) is held until you choose: Put Them Back, Delete Everywhere or Decide Later. Renaming a folder is not a deletion.
+- A note deleted on another device goes to the hidden .lector-sync/trash folder, and the version a sync replaces is kept in .lector-sync/previous (the first of each day). Both are kept 90 days.
+
 ## 2.3.0 (2026-12-01)
 
 - Open Lector and write: one button, no folder to choose, no words to copy first, and sync is on from the first note, even if you start offline (web and Android). If your password manager already holds your key, the same button opens your notes.

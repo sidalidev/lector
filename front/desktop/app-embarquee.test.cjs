@@ -1,0 +1,28 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const { serveurDeFichiers } = require('./app-embarquee')
+
+test('app embarquée : sert le dossier, rien d\'autre', async (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lector-app-'))
+  t.after(() => fs.rmSync(d, { recursive: true }))
+  fs.mkdirSync(path.join(d, 'dist/assets'), { recursive: true })
+  fs.writeFileSync(path.join(d, 'dist/index.html'), '<p>Lector</p>')
+  fs.writeFileSync(path.join(d, 'dist/assets/a.js'), '1')
+  fs.writeFileSync(path.join(d, 'secret.txt'), 'x')
+  const servir = serveurDeFichiers(path.join(d, 'dist'))
+  const aller = (u, method = 'GET') => servir({ url: u, method })
+  const accueil = await aller('lector-app://app/?x=1#y')
+  assert.equal(accueil.status, 200)
+  assert.match(accueil.headers.get('content-type'), /text\/html/)
+  assert.equal(await accueil.text(), '<p>Lector</p>')
+  assert.match((await aller('lector-app://app/assets/a.js')).headers.get('content-type'), /javascript/)
+  for (const u of ['lector-app://app/../secret.txt', 'lector-app://app/%2e%2e/secret.txt', 'lector-app://app/..%2fsecret.txt', 'lector-app://app/assets/..%2f..%2fsecret.txt']) {
+    assert.notEqual((await aller(u)).status, 200, u)
+  }
+  assert.equal((await aller('lector-app://app/absent.js')).status, 404)
+  assert.equal((await aller('lector-app://autre/')).status, 404)
+  assert.equal((await aller('lector-app://app/', 'POST')).status, 405)
+})

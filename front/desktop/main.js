@@ -1,7 +1,7 @@
 // Lector sur Mac, façon Proton Drive :
-// - la fenêtre affiche la web app en ligne (https://lector.sidali.dev/), dans
-//   une session à elle ; son service worker l'ouvre tout de suite, même hors
-//   ligne ;
+// - la fenêtre affiche la web app embarquée dans l'app signée (front/dist,
+//   servie par lector-app://), jamais du code venu du serveur : un serveur
+//   piraté ne peut pas changer ce qui lit les notes et la clé ;
 // - en arrière-plan, un dossier de notes .md reste synchronisé avec le casier
 //   de la chaîne, dans les deux sens (sync-manager.js), fenêtre fermée comprise ;
 // - un pont minimal (preload.js, window.lectorDesktop) relie les deux : la web
@@ -13,13 +13,14 @@
 //   LECTOR_SERVER_URL      relais de la synchro (API de test)
 //   LECTOR_UPDATE_URL      flux des mises à jour
 
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, safeStorage, powerMonitor, nativeTheme, Notification, session, screen } = require('electron')
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, safeStorage, powerMonitor, nativeTheme, Notification, session, screen, protocol } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const cloudStore = require('./cloud-store')
 const { SyncManager } = require('./sync-manager')
 const { ChaineDesktop } = require('./chaine-desktop')
 const { poserIcone } = require('./icone-dossier')
+const { serveurDeFichiers } = require('./app-embarquee')
 
 if (process.env.LECTOR_TEST_USER_DATA) {
   app.setPath('userData', process.env.LECTOR_TEST_USER_DATA)
@@ -27,8 +28,10 @@ if (process.env.LECTOR_TEST_USER_DATA) {
   app.commandLine.appendSwitch('use-mock-keychain')
 }
 
-const URL_APP = process.env.LECTOR_APP_URL || 'https://lector.sidali.dev/'
-const ORIGINE_APP = new URL(URL_APP).origin
+const URL_APP = process.env.LECTOR_APP_URL || 'lector-app://app/'
+// Origine, y compris celle d'un schéma à nous (URL.origin y vaut « null » dans Node).
+const origine = (u) => { try { const x = new URL(u); return `${x.protocol}//${x.host}` } catch { return null } }
+const ORIGINE_APP = origine(URL_APP)
 const URL_MISES_A_JOUR = process.env.LECTOR_UPDATE_URL || 'https://lector.sidali.dev/releases'
 const SERVEUR_PAR_DEFAUT = process.env.LECTOR_SERVER_URL || 'https://lector.dockerbop.fr'
 const PARTITION = 'persist:lector'
@@ -53,7 +56,8 @@ function debugLog(msg) {
   } catch {}
 }
 
-const origine = (u) => { try { return new URL(u).origin } catch { return null } }
+// Avant « ready » : lector-app:// se comporte comme https (contexte sûr, stockage, modules).
+protocol.registerSchemesAsPrivileged([{ scheme: 'lector-app', privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }])
 
 // --- Une seule instance ---
 if (!app.requestSingleInstanceLock()) {
@@ -109,6 +113,8 @@ function lanceeEnArrierePlan() {
 }
 
 // ====== Fenêtre : la web app ======
+
+const repondre = serveurDeFichiers(path.join(__dirname, '../dist'))
 
 const fichierFenetre = () => path.join(app.getPath('userData'), 'fenetre.json')
 
@@ -226,6 +232,7 @@ function reglerSession() {
   s.setPermissionRequestHandler((wc, permission, callback, details) => {
     callback(PERMISSIONS.has(permission) && origine(details?.requestingUrl || wc.getURL()) === ORIGINE_APP)
   })
+  if (URL_APP.startsWith('lector-app:')) s.protocol.handle('lector-app', repondre)
   s.setPermissionCheckHandler((_wc, permission, requestingOrigin) => PERMISSIONS.has(permission) && origine(requestingOrigin) === ORIGINE_APP)
 }
 
@@ -258,10 +265,32 @@ async function startSyncManager() {
   sm.on('error', (err) => { debugLog('Sync error: ' + (err?.message || err)); majMenu() })
   sm.on('chain-block', (e) => { debugLog('Sync stopped: ' + e?.code); majMenu() })
   sm.on('quota', majMenu)
+  sm.on('deletions-held', (n) => { debugLog(`Sync: ${n} deletions held`); majMenu(); demanderSuppressions() })
   sm.on('log', (msg) => debugLog('Sync: ' + msg))
   await sm.start()
   majMenu()
   return sm
+}
+
+// Beaucoup de notes supprimées d'un coup : rien ne part sans un choix.
+let questionOuverte = false
+async function demanderSuppressions() {
+  const n = syncManager?.getStatus().heldDeletions
+  if (!n || questionOuverte) return
+  questionOuverte = true
+  try {
+    const r = await dialog.showMessageBox({
+      type: 'warning',
+      buttons: ['Put Them Back', 'Delete Everywhere', 'Decide Later'],
+      defaultId: 0,
+      cancelId: 2,
+      message: `${n} notes were deleted at once`,
+      detail: 'Lector kept them for now. Put them back if you did not mean it. Notes deleted on another device also stay 90 days in the .lector-sync/trash folder of this Mac.',
+    })
+    if (r.response !== 2) syncManager?.trancherSuppressions(r.response === 1)
+  } finally {
+    questionOuverte = false
+  }
 }
 
 // Icône Lector sur le dossier (une fois, jamais par-dessus l'icône de quelqu'un d'autre).
@@ -510,6 +539,7 @@ function modeleMenu() {
       submenu: [
         { label: dossier ? `Folder: ${dossier.replace(app.getPath('home'), '~')}` : 'No folder in sync', enabled: false },
         { label: etatSynchro(), enabled: false },
+        ...(syncManager?.getStatus().heldDeletions ? [{ label: `${syncManager.getStatus().heldDeletions} Deletions Waiting…`, click: demanderSuppressions }] : []),
         { type: 'separator' },
         { label: 'Show the Folder in Finder', enabled: !!dossier, click: () => shell.openPath(dossier) },
         { label: dossier ? 'Sync Another Folder…' : 'Keep a Folder in Sync…', click: choisirDossier },

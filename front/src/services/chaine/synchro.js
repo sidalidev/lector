@@ -56,6 +56,11 @@ export function estMarkdown(chemin) {
   return !chemin.split("/").some((segment) => segment.startsWith("."));
 }
 
+/** Trop de suppressions d'un coup pour être faites sans demander. */
+export function estMasse(n, total) {
+  return n > 20 || (n >= 5 && n > total / 2);
+}
+
 /** Base vide pour une chaîne. */
 export function baseVide(chainId) {
   return { version: VERSION_BASE, chainId, docs: {} };
@@ -197,7 +202,7 @@ const entreeBase = async (docId, clair, sha256Bloc, mtime) => ({
  *   avant sa prochaine écriture (disque ou serveur) et lève l'erreur du signal
  * @returns {Promise<{ops, base, adoption: boolean, signature: string, serveur: object}>}
  */
-export async function synchroniserChaine({ vault, client, cles, base, log = () => {}, signal }) {
+export async function synchroniserChaine({ vault, client, cles, base, log = () => {}, signal, suppressions = "retenir" }) {
   const arreter = () => signal?.throwIfAborted();
   const baseValide = !!(base && base.version === VERSION_BASE && base.docs);
   const memeChaine = baseValide && base.chainId === cles.id;
@@ -298,6 +303,7 @@ export async function synchroniserChaine({ vault, client, cles, base, log = () =
     quota: [],
     tombesRefusees: [],
     manquants: [],
+    retenus: [], // suppressions trop nombreuses d'un coup, gardées en attente d'un choix
     sautes: [], // documents que le disque refuse (nom interdit, verrouillé, lien symbolique, nom occupé)
   };
   const plan = [];
@@ -370,6 +376,42 @@ export async function synchroniserChaine({ vault, client, cles, base, log = () =
       plan.push({ type: "put", docId, chemin, attendu: null });
     }
     // !L et pas de bloc vivant : rien à faire, l'entrée disparaît de la base.
+  }
+
+  // Suppressions en masse (dossier vidé ou déplacé par erreur, autre appareil
+  // fautif) : rien n'est supprimé, ni ici ni sur le serveur, avant un choix.
+  // Le reste du cycle se fait. « accepter » les fait, « annuler » remet les
+  // notes des deux côtés. Un déplacement (même contenu ailleurs) n'en est pas une.
+  if (suppressions !== "accepter") {
+    const crees = new Map();
+    for (const op of plan) {
+      if (op.type !== "put" || B_.has(op.docId)) continue;
+      const sha = L_.get(op.docId).sha256;
+      crees.set(sha, (crees.get(sha) || 0) + 1);
+    }
+    const supprimees = plan.filter((op) => op.type === "del").filter((op) => {
+      const sha = B_.get(op.docId)?.sha256Clair;
+      if (!crees.get(sha)) return true;
+      crees.set(sha, crees.get(sha) - 1);
+      return false;
+    });
+    const retirees = plan.filter((op) => op.type === "removeLocal");
+    const arrivees = plan.filter((op) => op.type === "get" && !B_.has(op.docId)).length;
+    const bloques = [
+      ...(estMasse(supprimees.length, B_.size) ? supprimees : []),
+      ...(estMasse(retirees.length - arrivees, L_.size) ? retirees : []),
+    ];
+    for (const op of bloques) {
+      if (suppressions === "annuler") {
+        if (op.type === "del") op.type = "get";
+        else Object.assign(op, { type: "put", attendu: null });
+        continue;
+      }
+      plan.splice(plan.indexOf(op), 1);
+      ops.retenus.push(op.chemin);
+      garder(op.docId);
+      log("deletion-held", op.chemin);
+    }
   }
 
   const loc = (docId) => L_.get(docId);

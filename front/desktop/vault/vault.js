@@ -13,6 +13,10 @@ const path = require('path')
 const crypto = require('crypto')
 
 const META_DIR = '.lector-sync'
+// Filet de sécurité de la synchro, dans META_DIR (caché, jamais synchronisé).
+const CORBEILLE = 'trash'      // notes retirées parce que supprimées ailleurs
+const VERSIONS = 'previous'    // versions remplacées, la première de chaque jour
+const GARDE_JOURS = 90
 
 function sha256Hex(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex')
@@ -73,6 +77,45 @@ class Vault {
 
   ensure() {
     fs.mkdirSync(this.metaDir(), { recursive: true })
+    this._purger()
+  }
+
+  // Emplacement du filet pour un fichier : <META>/<type>/<jour>/<chemin>.
+  _filet(type, relPath) {
+    const cible = path.join(this._chemin(META_DIR), type, new Date().toISOString().slice(0, 10), relPath)
+    this._chemin(path.relative(this.root, cible)) // aucun lien symbolique en route
+    fs.mkdirSync(path.dirname(cible), { recursive: true })
+    return cible
+  }
+
+  // Garde la version qui va être remplacée (une par jour et par note).
+  _garderVersion(relPath, full) {
+    const cible = this._filet(VERSIONS, relPath)
+    try { fs.copyFileSync(full, cible, fs.constants.COPYFILE_EXCL) } catch (err) { if (err.code !== 'EEXIST') throw err }
+  }
+
+  // Met le fichier à la corbeille du vault, sans écraser celui du même nom.
+  _jeter(relPath, full) {
+    const base = this._filet(CORBEILLE, relPath)
+    const ext = path.extname(base)
+    let cible = base
+    for (let n = 2; fs.existsSync(cible); n++) cible = `${base.slice(0, base.length - ext.length)} ${n}${ext}`
+    fs.renameSync(full, cible)
+  }
+
+  // Retire du filet les jours de plus de 90 jours.
+  _purger() {
+    const limite = new Date(Date.now() - GARDE_JOURS * 24 * 3600_000).toISOString().slice(0, 10)
+    for (const type of [CORBEILLE, VERSIONS]) {
+      const dossier = path.join(this.metaDir(), type)
+      let jours
+      try { jours = fs.readdirSync(dossier, { withFileTypes: true }) } catch { continue }
+      for (const j of jours) {
+        if (j.isDirectory() && /^\d{4}-\d{2}-\d{2}$/.test(j.name) && j.name < limite) {
+          try { fs.rmSync(path.join(dossier, j.name), { recursive: true }) } catch { /* au prochain démarrage */ }
+        }
+      }
+    }
   }
 
   // Chemin absolu d'un fichier du vault. Ni lui ni aucun dossier entre la
@@ -142,7 +185,8 @@ class Vault {
   // exclusivité : un lien posé à sa place fait échouer l'écriture.
   writeClear(relPath, buffer, mtime, attendu) {
     const full = this._chemin(relPath)
-    if (attendu !== undefined && empreinteSurDisque(full) !== attendu) throw changeSurDisque(relPath)
+    const actuel = empreinteSurDisque(full)
+    if (attendu !== undefined && actuel !== attendu) throw changeSurDisque(relPath)
     const dossier = path.dirname(full)
     fs.mkdirSync(dossier, { recursive: true })
     const reel = fs.realpathSync(dossier)
@@ -150,6 +194,12 @@ class Vault {
     if (reel !== racine && !reel.startsWith(racine + path.sep)) throw erreur('ESYMLINK', `Path leaves the vault: ${relPath}`)
     const tmp = path.join(dossier, `.lector-${crypto.randomBytes(6).toString('hex')}.tmp`)
     fs.writeFileSync(tmp, buffer, { flag: 'wx' })
+    if (actuel && actuel !== sha256Hex(buffer)) {
+      try { this._garderVersion(relPath, full) } catch (err) {
+        try { fs.unlinkSync(tmp) } catch {}
+        throw err
+      }
+    }
     atomicReplace(tmp, full)
     if (mtime) {
       try {
@@ -188,13 +238,14 @@ class Vault {
     }
   }
 
-  // Retire un fichier, seulement s'il est encore `attendu` (undefined : pas de contrôle).
+  // Retire un fichier (il va à la corbeille du vault, 90 jours), seulement s'il
+  // est encore `attendu` (undefined : pas de contrôle).
   remove(relPath, attendu) {
     const full = this._chemin(relPath)
     const actuel = empreinteSurDisque(full)
     if (actuel === null) return
     if (attendu !== undefined && actuel !== attendu) throw changeSurDisque(relPath)
-    fs.unlinkSync(full)
+    this._jeter(relPath, full)
     // Au mieux : retire les dossiers parents devenus vides, jusqu'à la racine.
     let dir = path.dirname(full)
     while (dir.startsWith(this.root + path.sep)) {
