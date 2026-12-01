@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Search, Sidebar, PanelRight, FilePlus, Cloud, Info, CalendarCheck, ListPlus, Share2, History
+  Search, Sidebar, PanelRight, FilePlus, FolderInput, Cloud, Info, CalendarCheck, ListPlus, Share2, History
 } from 'lucide-react';
 import normalizeSearch from '../utils/normalizeSearch';
 import { t } from '../services/i18n'
@@ -28,6 +28,7 @@ function CommandPalette({ onClose, onCommand }) {
       { id: 'sidebar', label: t('cmd.sidebar'), description: t('cmd.sidebarDesc'), icon: Sidebar, keywords: 'sidebar barre laterale panel' },
       { id: 'right-sidebar', label: t('cmd.rightSidebar'), description: t('cmd.rightSidebarDesc'), icon: PanelRight, keywords: 'right sidebar toc table matieres panneau droit' },
       { id: 'new-file', label: t('cmd.newFile'), description: t('cmd.newFileDesc'), icon: FilePlus, keywords: 'new file nouveau fichier creer create note' },
+      ...(!fileSystem.isElectron() ? [{ id: 'import', label: t('cmd.import'), description: t('cmd.importDesc'), icon: FolderInput, keywords: 'import folder markdown obsidian bear vault importer dossier' }] : []),
       { id: 'about', label: t('cmd.about'), description: t('cmd.aboutDesc'), icon: Info, keywords: 'about version privacy credits fonts a propos' },
       ...(!isCapacitor ? [
         { id: 'cloud', label: t('cmd.cloud'), description: t('cmd.cloudDesc'), icon: Cloud, keywords: 'vault cloud sync synchro chaine chain appareil device nuage' },

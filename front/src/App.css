@@ -331,6 +331,23 @@ body.is-resizing-sidebar * {
   transform: translateX(-50%) scale(0.92);
 }
 
+.mobile-fab-new {
+  left: calc(50% + 27px);
+  transform: translateX(-50%);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+.mobile-fab-new:hover {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.mobile-fab-new:active {
+  transform: translateX(-50%) scale(0.92);
+}
+
 .mobile-fab-right {
   right: 24px;
 }

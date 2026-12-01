@@ -99,6 +99,15 @@ const en = {
   'cmd.newFilePrompt': 'File name...',
   'cmd.cancel': 'Cancel',
   'cmd.create': 'Create',
+  'cmd.import': 'Import notes',
+  'cmd.importDesc': 'Bring in a folder of Markdown files. Nothing is overwritten',
+  'import.progress': 'Importing {done} of {total}',
+  'import.done': '{n} notes imported, {same} already here',
+  'import.partial': '{n} notes imported, {failed} could not be read or sent',
+  'import.tooBig': 'This folder does not fit in your storage. Sync has room for 20 MB and 5,000 notes: try a smaller folder.',
+  'note.new': 'New note',
+  'note.untitled': 'New note',
+  'app.searchNotes': 'Search notes',
   'cmd.cloud': 'Sync',
   'cmd.cloudDesc': 'Sync your documents between your devices, encrypted',
   'app.about': 'About',
@@ -368,7 +377,7 @@ const en = {
 
   // Document de bienvenue (iOS, premier lancement)
   'welcome.fileName': 'Welcome to Lector',
-  'welcome.content': '# Welcome to Lector\n\nThis is a note. Tap anywhere and write: it is saved and synced by itself, end-to-end encrypted.\n\n- **All your notes** are behind the folder button, with **+** to start a new one\n- **Offline** works too: everything leaves when the network is back\n- [ ] Tap this box to check it\n\n## Reminders\n\nGive a task a date, and Lector reminds you:\n\n```\n- [ ] Call the bank ⏰ 2027-03-02 14:30\n- [ ] Pay rent 📅 2027-03-05\n```\n\n**Today**, at the top of your notes, gathers what is due this week. You can delete this note whenever you like.\n',
+  'welcome.content': '# Welcome to Lector\n\nThis is a note. Tap anywhere and write: it is saved and synced by itself, end-to-end encrypted.\n\n- **+** starts a new note, named after its first line\n- **The folder button** shows all your notes, and the next one imports your old Markdown files\n- **Offline** works too: everything leaves when the network is back\n- [ ] Tap this box to check it\n\n## Reminders\n\nGive a task a date, and Lector reminds you:\n\n```\n- [ ] Call the bank ⏰ 2027-03-02 14:30\n- [ ] Pay rent 📅 2027-03-05\n```\n\n**Today**, at the top of your notes, gathers what is due this week.\n',
 
   // Zone: Tasks and reminders
   'tasks.today': 'Today',

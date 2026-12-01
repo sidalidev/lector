@@ -1,10 +1,13 @@
 # Changelog
 
-## 2.3.0 (unreleased)
+## 2.3.0 (2026-12-01)
 
 - Open Lector and write: one button, no folder to choose, no words to copy first, and sync is on from the first note, even if you start offline (web and Android). If your password manager already holds your key, the same button opens your notes.
 - Your key is saved afterwards: Android offers it to your password manager right away, and a banner reminds you until it is saved. "I have other 12 words", in Sync, joins your other devices and brings along the notes written here.
 - Phones that use a folder without sync keep it.
+- A + button starts a note at once. It takes the name of its first line when you leave it, and goes away if it stayed empty.
+- Import notes brings in a folder of Markdown files (web and Android). Nothing is overwritten, nothing is imported twice, and your folder is left as it is.
+- Search, import and sync are now in the Tools panel of the phone.
 - On the phone and the web, all your synced notes can be read and edited offline, even after a restart and even if you never opened them on this device. The copy kept on the device stays encrypted.
 - Android, with the app closed: notes and reminders written on another device arrive within seconds, and what you wrote offline is sent when the network is back. No Google push service.
 - Android reminders ring at the exact time, follow a change of time zone, come back after a restart, and go away when you check the task on another device. A reminder that came in late because the phone was offline is shown on arrival.

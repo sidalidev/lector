@@ -147,6 +147,23 @@ export async function choisir() {
   return { rootDirPath: bv.RACINE, sourceType: 'browser', name: r.nom }
 }
 
+/** Android : dossier à importer (lecture), sans toucher au dossier des notes. Son uri, ou null. */
+export async function choisirPourImport() {
+  const avant = new Set((await dossiersAndroid()).map((d) => d.path))
+  const r = await (await picker()).p.pickVault({ create: false })
+  if (!r || r.cancelled) return null
+  dejaAccorde = avant.has(r.path) ? r.path : null
+  return r.path
+}
+
+let dejaAccorde = null
+
+/** Rend l'accès pris pour l'import (sauf s'il existait avant). */
+export async function rendreDossier(uri) {
+  if (uri === dejaAccorde) return
+  try { await (await picker()).p.releaseFolder({ uri }) } catch { /* déjà rendu */ }
+}
+
 const estMarkdown = (nom) => /\.(md|markdown)$/i.test(nom || '')
 
 function contientMarkdown(arbre) {

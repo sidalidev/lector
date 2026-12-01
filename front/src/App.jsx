@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore, lazy, Suspense } from 'react';
 import {
   Folder, Sliders, List, X,
-  RefreshCw, Info, Share2, History
+  RefreshCw, Info, Share2, History, Plus, Search, Cloud, FolderInput
 } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import RightSidebar from './components/FloatingTOC';
@@ -738,6 +738,59 @@ function App() {
     setShowNewFileDialog(true)
   }, [rootDirPath])
 
+  // Un geste, comme dans Bear : la note s'ouvre, son nom viendra de sa première ligne.
+  const creationRef = useRef(false);
+  const handleQuickNote = useCallback(async () => {
+    if (rootDirPathRef.current !== 'cloud://') { handleNewFile(); return; }
+    if (creationRef.current) return;
+    creationRef.current = true;
+    setMobilePopover(null);
+    setShowToday(false);
+    try {
+      const { nouveauBrouillon } = await import('./services/brouillons');
+      await fileSystem.openFileByPath(await nouveauBrouillon(t('note.untitled')));
+      setSidebarRefreshKey(k => k + 1);
+      setTimeout(() => ecrireALaFin(), 400);
+    } catch (err) {
+      if (err?.code) alert(messageChaine(err));
+      console.error('[Lector] New note:', err);
+    } finally {
+      creationRef.current = false;
+    }
+  }, [handleNewFile]);
+
+  // Note quittée (et enregistrée) : les notes provisoires prennent leur nom.
+  useEffect(() => {
+    if (rootDirPath !== 'cloud://') return undefined;
+    const minuteur = setTimeout(async () => {
+      try {
+        const { rangerBrouillons } = await import('./services/brouillons');
+        const faits = await rangerBrouillons(currentDocRef.current?.filePath);
+        if (!faits.length) return;
+        const noms = new Map(faits.map(f => [f.de, f.vers]));
+        setHistory(h => h.filter(d => noms.get(d?.filePath) !== null).map(d => noms.has(d?.filePath)
+          ? { ...d, filePath: noms.get(d.filePath), fileName: noms.get(d.filePath).split('/').pop() } : d));
+        setHistoryIndex(i => Math.max(0, i - faits.filter(f => f.vers === null).length));
+        setSidebarRefreshKey(k => k + 1);
+      } catch { /* réseau : au prochain passage */ }
+    }, 2500);
+    return () => clearTimeout(minuteur);
+  }, [rootDirPath, currentDoc?.filePath]);
+
+  const handleImport = useCallback(async () => {
+    setMobilePopover(null);
+    try {
+      const { importerNotes } = await import('./services/importer');
+      const r = await importerNotes({ surProgres: (fait, total) => setToast(t('import.progress', { done: fait, total })) });
+      if (!r) return;
+      setSidebarRefreshKey(k => k + 1);
+      afficherToast(r.echecs ? t('import.partial', { n: r.copies, failed: r.echecs }) : t('import.done', { n: r.copies, same: r.pareils }));
+    } catch (err) {
+      setToast(null);
+      alert(err?.code === 'IMPORT_TOO_BIG' ? t('import.tooBig') : messageChaine(err));
+    }
+  }, [afficherToast]);
+
   const confirmNewFile = useCallback(async () => {
     const name = newFileName.trim()
     if (!name || !rootDirPath) return
@@ -910,7 +963,7 @@ function App() {
                 onFocusFolderHandled={() => setFocusFolderPath(null)}
                 onFileSelected={() => {}}
                 onReturnHome={handleReturnToSourcePicker}
-                onNewFile={handleNewFile}
+                onNewFile={handleQuickNote}
                 refreshKey={sidebarRefreshKey}
                 hidden={!showSidebar}
                 onOpenToday={openToday}
@@ -1049,6 +1102,7 @@ function App() {
                 case 'about': setShowAbout(true); break;
                 case 'cloud': setShowCloudPanel(true); break;
                 case 'new-file': handleNewFile(); break;
+                case 'import': handleImport(); break;
                 case 'new-task': handleNewTask(); break;
                 case 'today': openToday(); break;
               }
@@ -1180,7 +1234,7 @@ function App() {
                     onFocusFolderHandled={() => setFocusFolderPath(null)}
                     onFileSelected={() => closeMobilePopover()}
                     onReturnHome={() => { closeMobilePopover(); handleReturnToSourcePicker(); }}
-                    onNewFile={handleNewFile}
+                    onNewFile={handleQuickNote}
                     refreshKey={sidebarRefreshKey}
                     onOpenToday={openToday}
                     onNewTask={handleNewTask}
@@ -1192,6 +1246,22 @@ function App() {
                 {/* TOOLS PANEL */}
                 {mobilePopover === 'tools' && (
                   <div className="mobile-tools-grid">
+                    <button className="mobile-tool-btn" onClick={() => { setShowGlobalSearch(true); closeMobilePopover(); }}>
+                      <span className="tool-icon"><Search size={20} /></span>
+                      <span className="tool-label">{t('app.searchNotes')}</span>
+                    </button>
+                    {rootDirPath === 'cloud://' && (
+                      <button className="mobile-tool-btn" onClick={handleImport}>
+                        <span className="tool-icon"><FolderInput size={20} /></span>
+                        <span className="tool-label">{t('cmd.import')}</span>
+                      </button>
+                    )}
+                    {!window.electron && (
+                      <button className="mobile-tool-btn" onClick={() => { setShowCloudPanel(true); closeMobilePopover(); }}>
+                        <span className="tool-icon"><Cloud size={20} /></span>
+                        <span className="tool-label">{t('cmd.cloud')}</span>
+                      </button>
+                    )}
                     <Tooltip text={t('cmd.aboutDesc')} position="bottom">
                       <button
                         className="mobile-tool-btn"
@@ -1225,6 +1295,12 @@ function App() {
         >
           <Folder size={19} />
         </button>
+
+        {rootDirPath === 'cloud://' && (
+          <button className="mobile-fab mobile-fab-new" onClick={handleQuickNote} aria-label={t('note.new')} title={t('note.new')} data-testid="nouvelle-note">
+            <Plus size={21} />
+          </button>
+        )}
 
         {currentDoc && !showToday && (
           <>
