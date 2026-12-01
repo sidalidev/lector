@@ -35,16 +35,29 @@ export async function navigateurVierge(page) {
   await page.reload()
 }
 
-/** Crée une clé depuis l'écran d'entrée et entre dans l'app. Renvoie les 12 mots. */
+/** « Start », puis garde la clé depuis le bandeau. Renvoie les 12 mots. */
 export async function nouvelleCle(page) {
   await navigateurVierge(page)
-  await page.getByTestId('entree-creer').click()
+  await page.getByTestId('entree-commencer').click()
+  await expect(page.locator('.cm-lp-h1').first()).toContainText('Welcome to Lector')
+  return garderCle(page)
+}
+
+/** Garde la clé créée ici (« I wrote them down »). Renvoie les 12 mots. */
+export async function garderCle(page) {
+  await page.evaluate(() => localStorage.removeItem('lector-cle-rappel'))
+  await page.reload()
+  await page.getByTestId('bandeau-cle').getByRole('button', { name: 'Save my key' }).click()
   const mots = page.getByTestId('entree-mots').locator('.chaine-mot')
   await expect(mots).toHaveCount(12)
   const liste = await mots.allTextContents()
   await page.getByRole('button', { name: 'I wrote them down' }).click()
   await page.getByTestId('entree-continuer').click()
+  await expect(page.getByTestId('garder-cle')).toHaveCount(0)
   await expect(page.locator('.titlebar')).toBeVisible()
+  // Une note s'ouvre, comme avant le rechargement.
+  await page.locator('.file-tree-item', { hasText: 'Welcome to Lector' }).first().click()
+  await expect(page.locator('.cm-lp-h1').first()).toContainText('Welcome to Lector')
   return liste
 }
 

@@ -39,6 +39,7 @@ const NewTask = lazy(() => import('./components/NewTask'));
 // Co-écriture : chargée à l'ouverture du panneau seulement (Yjs hors du paquet principal).
 const SharePanel = lazy(() => import('./components/collab/SharePanel'));
 const DemandeNotif = lazy(() => import('./components/DemandeNotif'));
+const BandeauCle = lazy(() => import('./components/BandeauCle'));
 const Historique = lazy(() => import('./components/Historique'));
 // Navigateur : la clé de 12 mots tient lieu de compte (créer ou se connecter).
 const EntreeWeb = lazy(() => import('./components/EntreeWeb'));
@@ -47,6 +48,7 @@ const NATIF = typeof window !== 'undefined' && (!!window.electron || !!window.Ca
 const CloudStatusIndicator = lazy(() => import('./components/CloudStatusIndicator'));
 // Premier lancement sur ordinateur et mobile : jamais dans le paquet web.
 const OnboardingWhere = lazy(() => import('./components/Onboarding').then((m) => ({ default: m.OnboardingWhere })));
+const ANDROID = typeof window !== 'undefined' && window.Capacitor?.getPlatform?.() === 'android';
 const ESTWEB = !fileSystem.isElectron() && !fileSystem.isCapacitor();
 // Partage en temps réel : version web d'abord. Sur ordinateur et mobile, le
 // document partagé doit encore être relié au fichier .md du vault (docs/collab-design.md § 9).
@@ -68,6 +70,8 @@ const haptic = (style = 'light') => {
 // --- Clés de session ---
 const SESSION_KEY = 'lector-last-session';
 const SOURCE_TYPE_KEY = 'lector-source-type';
+// Android : notes dans un dossier choisi avant la 2.3.0 (sinon, l'entrée sans dossier).
+const DOSSIER_LOCAL_KEY = 'lector-dossier-local';
 const ONBOARDING_DONE_KEY = 'lector-onboarding-done';
 
 // Une source déjà choisie : le premier lancement est derrière l'utilisateur.
@@ -346,6 +350,7 @@ function App() {
       // Téléphone : le prochain démarrage revient ici, pas au dossier local d'avant.
       if (vaultPath === 'cloud://' && fileSystem.isCapacitor()) {
         localStorage.setItem(SOURCE_TYPE_KEY, 'cloud');
+        localStorage.removeItem(DOSSIER_LOCAL_KEY);
         localStorage.setItem(SESSION_KEY, JSON.stringify({ rootDirPath: vaultPath }));
         localStorage.setItem(ONBOARDING_DONE_KEY, '1');
       }
@@ -677,6 +682,7 @@ function App() {
     sourceChoisie.current = true;
     prechargerEditeur();
     localStorage.setItem(SOURCE_TYPE_KEY, sourceType);
+    if (sourceType === 'folder') localStorage.setItem(DOSSIER_LOCAL_KEY, '1');
     localStorage.setItem(SESSION_KEY, JSON.stringify({ rootDirPath: dossier }));
     setCurrentDoc(null);
     setRootDirPath(dossier);
@@ -764,12 +770,15 @@ function App() {
     }
   }, [newFileName, rootDirPath])
 
-  if (showSourcePicker && ESTWEB) {
+  // Android aussi, sauf ceux qui avaient choisi un dossier avant la 2.3.0.
+  if (showSourcePicker && (ESTWEB || (ANDROID && !localStorage.getItem(DOSSIER_LOCAL_KEY)))) {
     return (
       <div className="app">
         <Suspense fallback={<div className="onboarding" aria-busy="true" />}>
           <EntreeWeb onPret={entrerWeb} />
         </Suspense>
+        {/* Téléphone : la chaîne a disparu, l'écran dit pourquoi l'on est revenu ici. */}
+        {ANDROID && cloudPanelReason === 'CHAIN_UNKNOWN' && panneauSynchro}
       </div>
     );
   }
@@ -827,6 +836,9 @@ function App() {
           )}
         </div>
       </div>
+
+      {/* Clé créée ici, pas encore gardée */}
+      {rootDirPath === 'cloud://' && <Suspense fallback={null}><BandeauCle /></Suspense>}
 
       {/* Casier de synchro plein */}
       {quotaAlert && (

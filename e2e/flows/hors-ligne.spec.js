@@ -74,9 +74,7 @@ const clesEnCache = () => page.evaluate(async () => {
 
 test('première visite : clé créée, service worker actif, la coquille en cache sans /v1 ni /d/<id>', async () => {
   await page.goto(base + '/')
-  await page.getByTestId('entree-creer').click()
-  await page.getByRole('button', { name: 'I wrote them down' }).click()
-  await page.getByTestId('entree-continuer').click()
+  await page.getByTestId('entree-commencer').click()
   await expect(page.locator('.cm-lp-h1').first()).toContainText('Welcome to Lector')
   await page.evaluate(() => navigator.serviceWorker.ready)
 

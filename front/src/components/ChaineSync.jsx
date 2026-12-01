@@ -8,6 +8,7 @@ import FullscreenOverlay from './FullscreenOverlay'
 import Explication from './Explication'
 import ChaineQR from './ChaineQR'
 import KitSecours from './KitSecours'
+import GarderCle from './GarderCle'
 import { t, getLocale } from '../services/i18n'
 import { ID_CHAINE, ANNULE, estNatif, enregistrerDansGestionnaire, recupererDepuisGestionnaire } from '../services/credentials'
 import { messageChaine as messageErreur } from '../utils/messagesErreur'
@@ -53,16 +54,17 @@ function adaptateurWeb() {
     status: () => garde(async (m) => ({ hasChain: await m.aUneChaine(), vaultPath: 'cloud://', sync: null })),
     chainState: () => garde(async (m) => {
       const r = await m.etatChaineWeb()
-      return { ...r, saved: !!r.chainId && lireSauvegardeWeb() === r.chainId }
+      return { ...r, saved: !!r.chainId && lireSauvegardeWeb() === r.chainId, aGarder: r.hasChain ? !!(await m.motsAGarder()) : false }
     }),
     chainCreate: () => garde((m) => m.creerWeb()),
     chainJoin: (saisie) => garde(async (m) => {
-      const r = await m.rejoindreWeb(saisie)
+      const r = await m.rejoindreEnEmportant(saisie, { ignorer: t('welcome.content') })
       if (r.ok) ecrireSauvegardeWeb(r.chainId)
       return r
     }),
     chainSaved: () => garde(async (m) => {
       ecrireSauvegardeWeb((await m.clesWeb())?.id)
+      await m.motsGardes()
       return { ok: true }
     }),
     chainErase: () => garde(async (m) => {
@@ -272,6 +274,7 @@ export default function ChaineSync({ onClose, onVaultActivated, onChainEnded, ra
   const [sauvegarde, setSauvegarde] = useState(false)
   const [quiz, setQuiz] = useState(null) // { positions, reponses }
   const [impression, setImpression] = useState(false)
+  const [garderCle, setGarderCle] = useState(false)
   const [progres, setProgres] = useState(null)
   const [resultat, setResultat] = useState(null)
   const [verif, setVerif] = useState(null)
@@ -478,6 +481,12 @@ export default function ChaineSync({ onClose, onVaultActivated, onChainEnded, ra
       return
     }
     setSaisie('')
+    // Une chaîne en remplace une autre, notes emportées : l'app repart sur la nouvelle.
+    if (isWeb && r.copies !== undefined) {
+      try { localStorage.removeItem('lector-last-session') } catch { /* stockage indisponible */ }
+      window.location.reload()
+      return
+    }
     await charger()
     onVaultActivated?.(dossier)
   }
@@ -579,6 +588,8 @@ export default function ChaineSync({ onClose, onVaultActivated, onChainEnded, ra
           <Cloud size={24} />
           <h2>{t('sync.title')}</h2>
         </div>
+
+        {garderCle && <GarderCle onFermer={() => { setGarderCle(false); agir(rafraichir) }} />}
 
         {!vue && <div className="chaine-chargement"><Loader2 className="spin" size={22} /></div>}
 
@@ -761,7 +772,7 @@ export default function ChaineSync({ onClose, onVaultActivated, onChainEnded, ra
                 </button>
               </form>
             )}
-            <p className="panel-note">{t('sync.join.where')}</p>
+            <p className="panel-note">{isWeb && etat?.hasChain ? t('sync.join.carry') : t('sync.join.where')}</p>
             {boutonRetour}
           </div>
         )}
@@ -776,8 +787,8 @@ export default function ChaineSync({ onClose, onVaultActivated, onChainEnded, ra
               <div className="panel-feedback warn chaine-rappel">
                 <AlertTriangle size={14} />
                 <div>
-                  <p>{isWeb ? t('sync.reminder.web') : t('sync.reminder.text')}</p>
-                  {isWeb
+                  <p>{etat.aGarder ? t('keyBanner.text') : isWeb ? t('sync.reminder.web') : t('sync.reminder.text')}</p>
+                  {etat.aGarder ? <button className="panel-link" onClick={() => setGarderCle(true)} disabled={busy}>{t('keyBanner.save')}</button> : isWeb
                     ? <button className="panel-link" onClick={() => agir(marquerSauvegardee)} disabled={busy}>{t('sync.reminder.haveThem')}</button>
                     : <button className="panel-link" onClick={() => agir(exporter, 'verify')} disabled={busy}>{t('sync.reminder.check')}</button>}
                 </div>
@@ -804,7 +815,9 @@ export default function ChaineSync({ onClose, onVaultActivated, onChainEnded, ra
             {isWeb && <p className="panel-note">{t('sync.addWeb')}</p>}
             <p className="panel-note">{t('sync.mdOnly')}</p>
             <div className="chaine-sortie">
-              <button className="panel-link" onClick={() => aller('leave')} disabled={busy}><LogOut size={13} /> {t('sync.actions.leave')}</button>
+              {isWeb && <button className="panel-link" onClick={() => aller('join')} disabled={busy}><Link2 size={13} /> {t('sync.actions.otherKey')}</button>}
+              {/* Clé jamais gardée : quitter perdrait les notes, on la garde d'abord. */}
+              <button className="panel-link" onClick={() => (etat?.aGarder ? setGarderCle(true) : aller('leave'))} disabled={busy}><LogOut size={13} /> {t('sync.actions.leave')}</button>
               <button className="panel-link danger" onClick={() => { setDossierCorbeille(false); aller('erase') }} disabled={busy}><Trash2 size={13} /> {t('sync.actions.erase')}</button>
             </div>
           </div>

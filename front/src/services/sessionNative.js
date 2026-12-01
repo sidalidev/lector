@@ -97,6 +97,7 @@ export async function restaurerSessionNative({ setRootDirPath, setShowSourcePick
         }
       }
     } else if (sourceType === 'folder') {
+      localStorage.setItem('lector-dossier-local', '1')
       // Android SAF : restaurer le rootDirPath depuis la session
       try {
         const session = JSON.parse(localStorage.getItem(SESSION_KEY))

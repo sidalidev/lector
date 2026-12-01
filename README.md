@@ -50,7 +50,7 @@ On Android, a synced phone stays up to date with the app closed: a small service
 
 ## How sync works
 
-1. Your first device draws a random 128-bit secret and shows it as 12 words (BIP39). Keep them in your password manager or on the printable recovery kit.
+1. Press Start and write: your first device draws a random 128-bit secret, written as 12 words (BIP39), and sync is on, even if you start offline. Lector then asks you once to save the words in your password manager (or on paper).
 2. Every key is derived from that secret on the device: the public id of your storage on the relay, the proof sent with each request, the encryption keys. The secret itself never leaves your devices.
 3. Other devices join with the same 12 words (or a QR code, in browsers that can scan one). Only `.md` and `.markdown` files travel; images and other files stay where they are.
 4. Each chain gets 20 MB in total, 512 KB per document and 5,000 documents. A chain with no activity for 6 months is deleted from the relay.

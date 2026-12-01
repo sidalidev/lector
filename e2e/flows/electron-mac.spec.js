@@ -120,14 +120,9 @@ test('installation neuve : écran d\'entrée, clé créée, le Mac la garde ; «
   const vault = temporaire('vault')
   const { app, page } = await lancer(donnees)
   try {
-    await expect(page.getByTestId('entree-creer')).toBeVisible({ timeout: 60_000 })
-    // Pas de gestionnaire de mots de passe dans l'app : copier ou noter les mots.
-    await page.getByTestId('entree-creer').click()
-    await expect(page.getByTestId('entree-mots').locator('.chaine-mot')).toHaveCount(12)
-    await expect(page.getByTestId('entree-gestionnaire')).toHaveCount(0)
-    await expect(page.getByTestId('entree-copier')).toBeVisible()
-    await page.getByRole('button', { name: 'I wrote them down' }).click()
-    await page.getByTestId('entree-continuer').click()
+    await expect(page.getByTestId('entree-commencer')).toBeVisible({ timeout: 60_000 })
+    // Un geste : la note s'ouvre, la clé se garde ensuite (bandeau).
+    await page.getByTestId('entree-commencer').click()
     await expect(page.locator('.cm-lp-h1').first()).toContainText('Welcome to Lector', { timeout: 60_000 })
 
     // Le Mac a reçu la chaîne, sans dossier en synchro.
@@ -193,7 +188,7 @@ test('lancée à la connexion : pas de fenêtre, la synchro du dossier tourne ; 
 test('liens : un autre site s\'ouvre dans le navigateur du système, /d/<id> reste dans l\'app', async () => {
   const { app, page } = await lancer(temporaire('donnees'))
   try {
-    await expect(page.getByTestId('entree-creer')).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByTestId('entree-commencer')).toBeVisible({ timeout: 60_000 })
     await app.evaluate(({ shell }) => {
       global.__ouverts = []
       shell.openExternal = async (u) => { global.__ouverts.push(u) }

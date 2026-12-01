@@ -1,27 +1,24 @@
-// Entrée de l'app web : la clé de 12 mots tient lieu de compte.
-// - Déjà connecté sur ce navigateur : cet écran ne s'affiche pas (App.jsx).
-// - Sinon : « Create my key » (12 mots, enregistrés dans le gestionnaire de
-//   mots de passe ou copiés) ou « Sign in » (le gestionnaire remplit le champ).
-// Pas de prénom, pas d'email, pas de mot de passe à inventer.
+// Entrée de l'app, web et Android : la clé de 12 mots tient lieu de compte.
+// - Déjà connecté sur cet appareil : cet écran ne s'affiche pas (App.jsx).
+// - Sinon : « Start » (une note s'ouvre, la synchro est active, la clé se garde
+//   ensuite) ou « I already use Lector » (le gestionnaire remplit les 12 mots).
+// Pas de prénom, pas d'email, pas de mot de passe à inventer, pas de dossier.
 // - App Mac (window.lectorDesktop, front/desktop/preload.js) : si le Mac a déjà
 //   une chaîne, l'interface s'y connecte toute seule ; sinon, la clé créée ou
 //   saisie ici est transmise au Mac, qui synchronise son dossier avec elle.
 
 import { useEffect, useRef, useState } from 'react'
-import { KeyRound, Copy, Check, Eye, EyeOff, Loader2, ChevronLeft } from 'lucide-react'
+import { KeyRound, Eye, EyeOff, Loader2, ChevronLeft } from 'lucide-react'
 import AppMark from './AppMark'
 import { t } from '../services/i18n'
-import { ID_CHAINE, estDisponible, enregistrerDansGestionnaire, recupererDepuisGestionnaire } from '../services/credentials'
+import { ID_CHAINE, ANNULE, estNatif, estDisponible, enregistrerDansGestionnaire, recupererDepuisGestionnaire } from '../services/credentials'
+import { noterSauvegarde, cleGardee, reporterRappelCle } from '../services/cleAGarder'
 import { messageChaine } from '../utils/messagesErreur'
 import { prechargerEditeur } from '../services/prechargement'
 import './Panel.css'
 import './Onboarding.css'
 import './ChaineSync.css'
 import './EntreeWeb.css'
-
-// Même clé que l'écran Synchronisation : la chaîne dont les 12 mots sont gardés.
-const CLE_SAUVEGARDE_WEB = 'lector-sync-saved'
-const noterSauvegarde = (id) => { try { localStorage.setItem(CLE_SAUVEGARDE_WEB, id) } catch { /* stockage indisponible */ } }
 
 // Pont avec l'app Mac, absent dans un navigateur.
 const bureau = typeof window !== 'undefined' ? window.lectorDesktop : null
@@ -30,17 +27,17 @@ const bureau = typeof window !== 'undefined' ? window.lectorDesktop : null
 const transmettreAuMac = (mots) => { bureau?.garderChaine(mots).catch(() => {}) }
 
 export default function EntreeWeb({ onPret }) {
-  const [vue, setVue] = useState(bureau ? 'mac' : 'choix') // mac | choix | cle | connexion
+  const [vue, setVue] = useState(bureau ? 'mac' : 'choix') // mac | choix | connexion
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [cle, setCle] = useState(null) // { mots, chainId }
-  const [garde, setGarde] = useState(null) // 'gestionnaire' | 'copie' | 'ecrit'
   const [saisie, setSaisie] = useState('')
   const [visible, setVisible] = useState(false)
-  const formCle = useRef(null)
-  const effacerCopie = useRef(null)
+  const renonce = useRef(false) // fenêtre du gestionnaire fermée une fois : « Start » crée alors une clé
 
-  useEffect(() => () => clearTimeout(effacerCopie.current), [])
+  // Cet appareil a déjà une chaîne : ses notes s'ouvrent, jamais une clé par-dessus.
+  useEffect(() => {
+    import('../services/chaineWeb').then((m) => m.aUneChaine()).then((oui) => { if (oui) onPret({ nouvelle: false }) }).catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // App Mac déjà reliée à une chaîne : connexion avec ses mots, sans rien taper.
   useEffect(() => {
@@ -70,64 +67,55 @@ export default function EntreeWeb({ onPret }) {
     try { await fn() } catch (e) { setErr(messageChaine(e)) } finally { setBusy(false) }
   }
 
-  const creer = () => agir(async () => {
-    // La note s'ouvrira bientôt : l'éditeur se télécharge pendant que l'utilisateur garde ses mots.
+  // Un seul geste : la clé déjà dans le gestionnaire de mots de passe rouvre les
+  // notes ; sinon une clé est créée, la note s'ouvre et la synchro est active.
+  // Les 12 mots se gardent ensuite (BandeauCle), sans barrer la route.
+  const commencer = () => agir(async () => {
     prechargerEditeur()
+    const deja = await recupererDepuisGestionnaire()
+    if (deja === ANNULE && !renonce.current) { renonce.current = true; return }
+    if (deja && deja !== ANNULE && (await ouvrirAvec(deja))) return
     const m = await import('../services/chaineWeb')
-    const r = await m.creerWeb()
+    const r = await m.creerWeb({ attendreRelais: !!bureau })
     if (!r?.ok) { setErr(messageChaine(r)); return }
-    setCle({ mots: r.mots, chainId: r.chainId })
-    setVue('cle')
-  })
-
-  const enregistrer = async () => {
-    // Extensions (Proton Pass, Bitwarden) : un vrai formulaire soumis ; navigateur : l'API.
-    formCle.current?.requestSubmit()
-    await enregistrerDansGestionnaire(cle.mots)
-    setGarde('gestionnaire')
-  }
-
-  const copier = async () => {
-    const texte = cle.mots.join(' ')
-    try {
-      await navigator.clipboard.writeText(texte)
-      setGarde('copie')
-      // Le presse-papiers est vidé au bout d'une minute (si rien d'autre n'y a été mis).
-      clearTimeout(effacerCopie.current)
-      effacerCopie.current = setTimeout(async () => {
-        try { if ((await navigator.clipboard.readText()) === texte) await navigator.clipboard.writeText('') } catch { /* page en arrière-plan */ }
-      }, 60_000)
-    } catch {
-      setErr(t('entry.copyFailed'))
-    }
-  }
-
-  const continuer = () => agir(async () => {
-    noterSauvegarde(cle.chainId)
-    transmettreAuMac(cle.mots.join(' '))
-    setCle(null)
+    transmettreAuMac(r.mots.join(' '))
+    reporterRappelCle(2 * 60_000)
     await onPret({ nouvelle: true })
+    // Android : la fenêtre du système propose de garder la clé, en un geste.
+    if (estNatif() && await enregistrerDansGestionnaire(r.mots)) await cleGardee(r.chainId)
   })
 
-  const connecter = (texte) => agir(async () => {
+  /** Rejoint la chaîne de ces mots. Faux (et message) si aucune ne correspond. */
+  const ouvrirAvec = async (texte) => {
     const m = await import('../services/chaineWeb')
     const r = await m.rejoindreWeb(texte)
     if (!r?.ok) {
       setErr(r?.code === 'CHAIN_UNKNOWN' ? t('entry.noChain') : messageChaine(r))
-      return
+      return false
     }
     noterSauvegarde(r.chainId)
     transmettreAuMac(texte)
     setSaisie('')
     await onPret({ nouvelle: false })
+    return true
+  }
+
+  const connecter = (texte) => agir(() => ouvrirAvec(texte))
+
+  const depuisGestionnaire = (discret = false) => agir(async () => {
+    const texte = await recupererDepuisGestionnaire()
+    if (!texte || texte === ANNULE) { if (!discret && texte !== ANNULE) setErr(t('entry.managerEmpty')); return }
+    setSaisie(texte)
+    await ouvrirAvec(texte)
   })
 
-  const depuisGestionnaire = () => agir(async () => {
-    const texte = await recupererDepuisGestionnaire()
-    if (!texte || typeof texte !== 'string' || texte === 'annule') { setErr(t('entry.managerEmpty')); return }
-    setSaisie(texte)
-    await connecter(texte)
-  })
+  const dejaUtilisateur = () => {
+    setErr('')
+    setVue('connexion')
+    prechargerEditeur()
+    // Téléphone : le gestionnaire s'ouvre tout seul ; s'il n'a rien, le champ reste.
+    if (estNatif()) depuisGestionnaire(true)
+  }
 
   return (
     <div className="onboarding">
@@ -146,55 +134,14 @@ export default function EntreeWeb({ onPret }) {
             <h1 className="onboarding-title">{t('entry.title')}</h1>
             <p className="onboarding-body">{t('entry.body')}</p>
             <div className="onboarding-actions">
-              <button type="button" className="onboarding-primary" onClick={() => { setErr(''); setVue('connexion'); prechargerEditeur() }} disabled={busy} data-testid="entree-connexion">
-                {t('entry.signIn')}
+              <button type="button" className="onboarding-primary" onClick={commencer} disabled={busy} data-testid="entree-commencer">
+                {busy ? <Loader2 className="spin" size={15} /> : null} {t('onboarding.start')}
               </button>
-              <button type="button" className="onboarding-secondary" onClick={creer} disabled={busy} data-testid="entree-creer">
-                {busy ? <Loader2 className="spin" size={15} /> : null} {t('entry.create')}
+              <button type="button" className="onboarding-secondary" onClick={dejaUtilisateur} disabled={busy} data-testid="entree-connexion">
+                {t('onboarding.alreadyUser')}
               </button>
             </div>
             <p className="onboarding-reassure">{t('entry.reassure')}</p>
-          </>
-        )}
-
-        {vue === 'cle' && cle && (
-          <>
-            <h1 className="onboarding-title">{t('entry.keyTitle')}</h1>
-            <p className="onboarding-body">{t('entry.keyBody')}</p>
-            <ol className="chaine-mots" data-testid="entree-mots">
-              {cle.mots.map((m, i) => (
-                <li key={i}><span className="chaine-mot-n">{i + 1}</span><span className="chaine-mot">{m}</span></li>
-              ))}
-            </ol>
-            {/* Formulaire réel : c'est lui que Proton Pass ou Bitwarden proposent d'enregistrer (pas dans l'app Mac). */}
-            {!bureau && <form ref={formCle} className="entree-form entree-enregistrement" onSubmit={(e) => e.preventDefault()}>
-              <label>
-                <span>{t('entry.savedAs')}</span>
-                <input className="panel-input" name="username" autoComplete="username" value={ID_CHAINE} readOnly />
-              </label>
-              <label>
-                <span>{t('entry.key')}</span>
-                <input className="panel-input" type="password" name="password" autoComplete="new-password" value={cle.mots.join(' ')} readOnly tabIndex={-1} />
-              </label>
-            </form>}
-            <div className="onboarding-actions">
-              {!bureau && (
-                <button type="button" className="onboarding-secondary" onClick={enregistrer} data-testid="entree-gestionnaire">
-                  {garde === 'gestionnaire' ? <Check size={15} /> : <KeyRound size={15} />} {t('entry.saveManager')}
-                </button>
-              )}
-              <button type="button" className="onboarding-secondary" onClick={copier} data-testid="entree-copier">
-                {garde === 'copie' ? <Check size={15} /> : <Copy size={15} />} {garde === 'copie' ? t('entry.copied') : t('entry.copy')}
-              </button>
-              <button type="button" className="onboarding-primary" onClick={continuer} disabled={busy || !garde} data-testid="entree-continuer">
-                {t('entry.continue')}
-              </button>
-            </div>
-            {!garde && (
-              <button type="button" className="onboarding-link" onClick={() => setGarde('ecrit')}>{t('entry.wroteDown')}</button>
-            )}
-            {garde === 'gestionnaire' && !estDisponible() && <p className="onboarding-reassure">{t('entry.managerHint', { name: ID_CHAINE })}</p>}
-            <p className="onboarding-reassure">{t('entry.keyWarning')}</p>
           </>
         )}
 
@@ -217,7 +164,7 @@ export default function EntreeWeb({ onPret }) {
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  autoFocus
+                  autoFocus={!estNatif()}
                   data-testid="entree-mots-saisie"
                 />
                 <button type="button" className="chaine-oeil" onClick={() => setVisible((v) => !v)} aria-label={visible ? t('sync.join.hide') : t('sync.join.show')}>
@@ -229,7 +176,7 @@ export default function EntreeWeb({ onPret }) {
                   {busy ? <Loader2 className="spin" size={15} /> : null} {t('entry.signIn')}
                 </button>
                 {estDisponible() && (
-                  <button type="button" className="onboarding-secondary" onClick={depuisGestionnaire} disabled={busy}>
+                  <button type="button" className="onboarding-secondary" onClick={() => depuisGestionnaire()} disabled={busy}>
                     <KeyRound size={15} /> {t('sync.join.fromManager')}
                   </button>
                 )}

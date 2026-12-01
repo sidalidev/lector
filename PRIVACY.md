@@ -11,9 +11,9 @@ Lector is a free Markdown editor made by Sid (https://sidali.dev). This page say
 - Writing together is end-to-end encrypted too: only people with the link can read the document.
 - Your documents are **not** encrypted on your device by Lector. Your system protects them like any other file.
 
-## Sync (optional)
+## Sync
 
-When you create a sync chain, your device draws a secret and shows it as 12 words. Every key comes from those words, on your device. We never receive the 12 words or the keys, and we cannot recover them for you.
+On the web and on Android, sync is on from the first note; on a computer, you choose a folder to keep in sync. Your device draws a secret, written as 12 words. Every key comes from those words, on your device. We never receive the 12 words or the keys, and we cannot recover them for you.
 
 Only Markdown files travel. Each file and its path are encrypted on your device (AES-256-GCM) before upload.
 
@@ -75,7 +75,7 @@ No analytics, no cookies, nothing loaded from other websites. The reverse proxy 
 
 ## On your device
 
-Lector stores your preferences, the version history of your notes, an encrypted copy of your synced notes so you can read them offline (web and mobile), notes waiting to be sent while offline (already encrypted) and the sync state on your device. On desktop, the sync secret is encrypted with the system's secure storage when available. On web and mobile, the 12 words are never kept: only non-exportable encryption keys. On Android, live sync also keeps the chain identifier and its proof (encrypted by the system keystore; they cannot open a note) and the text of your upcoming reminders, so they ring while the app is closed. The phone then stays connected to the relay, which sees its IP address while it is connected.
+Lector stores your preferences, the version history of your notes, an encrypted copy of your synced notes so you can read them offline (web and mobile), notes waiting to be sent while offline (already encrypted) and the sync state on your device. On desktop, the sync secret is encrypted with the system's secure storage when available. On web and mobile, only non-exportable encryption keys are kept. One exception: when a key is created there, its 12 words stay on the device, encrypted with a non-exportable key, until you save them elsewhere; they are then deleted. On Android, live sync also keeps the chain identifier and its proof (encrypted by the system keystore; they cannot open a note) and the text of your upcoming reminders, so they ring while the app is closed. The phone then stays connected to the relay, which sees its IP address while it is connected.
 
 Lector 2.2 no longer has an assistant, reading aloud or study tools. At startup it deletes what earlier versions left on the device for them: API keys, flashcards, quizzes, highlights, tags, cached answers, chat history and reading activity.
 

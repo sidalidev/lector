@@ -2,6 +2,9 @@
 
 ## 2.3.0 (unreleased)
 
+- Open Lector and write: one button, no folder to choose, no words to copy first, and sync is on from the first note, even if you start offline (web and Android). If your password manager already holds your key, the same button opens your notes.
+- Your key is saved afterwards: Android offers it to your password manager right away, and a banner reminds you until it is saved. "I have other 12 words", in Sync, joins your other devices and brings along the notes written here.
+- Phones that use a folder without sync keep it.
 - On the phone and the web, all your synced notes can be read and edited offline, even after a restart and even if you never opened them on this device. The copy kept on the device stays encrypted.
 - Android, with the app closed: notes and reminders written on another device arrive within seconds, and what you wrote offline is sent when the network is back. No Google push service.
 - Android reminders ring at the exact time, follow a change of time zone, come back after a restart, and go away when you check the task on another device. A reminder that came in late because the phone was offline is shown on arrival.

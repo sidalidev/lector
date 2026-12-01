@@ -1,10 +1,16 @@
 // Chaîne de sync dans le navigateur et dans la vue web mobile (docs/CHAINE.md § 6.5, 9 et 10).
 //
-// Le web peut créer une chaîne (les 12 mots sont affichés une seule fois) ou
-// en rejoindre une. Il ne garde jamais S : après preparer(S), seules des clés
+// Le web peut créer une chaîne ou en rejoindre une. Après preparer(S), des clés
 // WebCrypto NON EXPORTABLES sont rangées dans IndexedDB (base « lector-chaine »),
 // avec l'identifiant et la preuve. Un script qui tournerait sur la page pourrait
 // utiliser les clés sur place, pas emporter S.
+//
+// Exception, et seulement pour une chaîne créée ici : tant que l'utilisateur n'a
+// pas gardé ses 12 mots, ils restent dans la même base, chiffrés par une clé AES
+// non exportable (motsAGarder). Gardés, ils sont effacés (motsGardes).
+//
+// La création ne demande pas de réseau : le casier est créé sur le relais au
+// premier appel qui aboutit (champ aCreer, assurerCasier).
 //
 // Un seul VaultWebChaine par session, pour que l'empreinte du bloc lu serve de
 // base à l'écriture (412 si le document a changé ailleurs entre-temps).
@@ -85,6 +91,9 @@ const MAGASIN = 'cles'
 const ENTREE = 'courante'
 const VERSION_ENTREE = 2
 
+/** Événement window : les 12 mots viennent d'être gardés. */
+export const EVENEMENT_CLE = 'lector-cle-gardee'
+
 /** Événement window : l'interface doit ouvrir l'écran de la chaîne (detail.code : CHAIN_UNKNOWN, NO_CHAIN, CHAIN_READ_LIMITED). */
 export const EVENEMENT_CHAINE = 'lector-chaine-requise'
 
@@ -134,7 +143,7 @@ export async function clesWeb() {
     entree = null
   }
   cache = entree?.chainId && entree.cleEnc && entree.cleMac
-    ? { id: entree.chainId, preuve: entree.preuve, cleEnc: entree.cleEnc, cleMac: entree.cleMac }
+    ? { id: entree.chainId, preuve: entree.preuve, cleEnc: entree.cleEnc, cleMac: entree.cleMac, aCreer: entree.aCreer === true }
     : null
   return cache
 }
@@ -144,17 +153,56 @@ export async function aUneChaine() {
   return !!(await clesWeb())
 }
 
-async function enregistrer(cles) {
+const entreeDe = (cles, aCreer) => ({
+  version: VERSION_ENTREE,
+  chainId: cles.id,
+  preuve: cles.preuve,
+  cleEnc: cles.cleEnc,
+  cleMac: cles.cleMac,
+  ...(aCreer ? { aCreer: true } : {}),
+})
+
+async function enregistrer(cles, { aCreer = false, mots = null } = {}) {
   // CryptoKey est clonable dans IndexedDB ; elle reste non exportable.
-  await transaction('readwrite', (s) => s.put({
-    version: VERSION_ENTREE,
-    chainId: cles.id,
-    preuve: cles.preuve,
-    cleEnc: cles.cleEnc,
-    cleMac: cles.cleMac,
-  }, ENTREE))
-  cache = { id: cles.id, preuve: cles.preuve, cleEnc: cles.cleEnc, cleMac: cles.cleMac }
+  // Une seule transaction : jamais une chaîne créée ici sans ses mots à garder.
+  await transaction('readwrite', (s) => {
+    if (mots) s.put(mots, MOTS)
+    else s.delete(MOTS)
+    return s.put(entreeDe(cles, aCreer), ENTREE)
+  })
+  cache = { id: cles.id, preuve: cles.preuve, cleEnc: cles.cleEnc, cleMac: cles.cleMac, aCreer }
   session = null
+}
+
+// --- Les 12 mots d'une chaîne créée ici, jusqu'à ce qu'ils soient gardés ---
+
+const MOTS = 'mots'
+
+async function chiffrerMots(mots, chainId) {
+  const cle = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const bloc = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cle, new TextEncoder().encode(mots.join(' ')))
+  return { chainId, cle, iv, bloc }
+}
+
+/** Les 12 mots pas encore gardés de la chaîne courante (tableau), ou null. */
+export async function motsAGarder() {
+  const cles = await clesWeb()
+  if (!cles) return null
+  try {
+    const e = await transaction('readonly', (s) => s.get(MOTS))
+    if (!e || e.chainId !== cles.id) return null
+    const clair = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: e.iv }, e.cle, e.bloc)
+    return new TextDecoder().decode(clair).split(' ')
+  } catch {
+    return null
+  }
+}
+
+/** Les mots sont dans le gestionnaire, copiés ou écrits : cet appareil les oublie. */
+export async function motsGardes() {
+  try { await transaction('readwrite', (s) => s.delete(MOTS)) } catch { /* rien à oublier */ }
+  try { window.dispatchEvent(new CustomEvent(EVENEMENT_CLE)) } catch { /* hors navigateur */ }
 }
 
 async function oublierCles() {
@@ -163,11 +211,44 @@ async function oublierCles() {
   session = null
   arreterDirect()
   arreterDirectNatif()
-  try { await transaction('readwrite', (s) => s.delete(ENTREE)) } catch { /* rien à effacer */ }
+  try { await transaction('readwrite', (s) => { s.delete(MOTS); return s.delete(ENTREE) }) } catch { /* rien à effacer */ }
   try { await oublierCopies() } catch { /* rien à effacer */ }
 }
 
-const client = (cles) => clientDe(cles, { serverUrl: SERVER, deviceId: APPAREIL })
+// Chaîne créée sans réseau : le casier doit exister avant tout autre appel,
+// sinon le relais répondrait CHAIN_UNKNOWN et les clés seraient oubliées.
+// Idempotent côté relais (même identifiant, même preuve).
+let creation = null
+function assurerCasier(cles) {
+  if (!cles.aCreer) return Promise.resolve()
+  if (!creation) {
+    creation = (async () => {
+      try {
+        await clientDe(cles, { serverUrl: SERVER, deviceId: APPAREIL }).creer()
+      } catch (err) {
+        // Refus du relais (limite de créations, plein) : comme hors ligne, les
+        // notes attendent sur l'appareil et l'on réessaie.
+        throw err instanceof TypeError ? err : new TypeError(err?.code || 'CHAIN_CREATE_FAILED')
+      }
+      cles.aCreer = false
+      if (cache?.id === cles.id) {
+        cache.aCreer = false
+        await transaction('readwrite', (s) => s.put(entreeDe(cles, false), ENTREE)).catch(() => {})
+        activerDirect({ chainId: cles.id, preuve: cles.preuve, serveur: SERVER })
+      }
+    })().finally(() => { creation = null })
+  }
+  return creation
+}
+
+const client = (cles) => clientDe(cles, {
+  serverUrl: SERVER,
+  deviceId: APPAREIL,
+  fetch: async (...a) => {
+    await assurerCasier(cles)
+    return globalThis.fetch(...a)
+  },
+})
 
 /** Signale à l'application qu'il faut ouvrir l'écran de la chaîne. */
 export function signalerChaine(code) {
@@ -208,15 +289,19 @@ export async function etatChaineWeb() {
 }
 
 /**
- * Crée une chaîne depuis ce navigateur : nouveau S, casier créé, clés gardées.
- * Renvoie les 12 mots et le code une seule fois : l'interface les montre puis les oublie.
+ * Crée une chaîne sur cet appareil : nouveau S, clés gardées, les 12 mots
+ * chiffrés en attendant d'être gardés ailleurs. Sans réseau, le casier sera
+ * créé plus tard ; `attendreRelais` l'exige tout de suite (app Mac, dont le
+ * dossier rejoint la chaîne dans la foulée).
  */
-export async function creerWeb() {
+export async function creerWeb({ attendreRelais = false } = {}) {
   const n = await nouvelleChaine()
   try {
     const cles = await preparer(n.S)
-    await client(cles).creer()
-    await enregistrer(cles)
+    if (attendreRelais) await clientDe(cles, { serverUrl: SERVER, deviceId: APPAREIL }).creer()
+    await enregistrer(cles, { aCreer: !attendreRelais, mots: await chiffrerMots(n.mots, cles.id) })
+    // Casier vide connu d'avance : la liste s'affiche même sans réseau.
+    try { await copieHorsLigne(cles.id).garderManifeste({ docs: [] }) } catch { /* sans copie */ }
     return { ok: true, chainId: cles.id, mots: n.mots, code: n.code }
   } catch (err) {
     return echec(err)
@@ -238,6 +323,57 @@ export async function rejoindreWeb(saisie) {
     await client(cles).etat()
     await enregistrer(cles)
     return { ok: true, chainId: cles.id }
+  } catch (err) {
+    return echec(err)
+  } finally {
+    S?.fill(0)
+  }
+}
+
+/**
+ * Rejoint une autre chaîne en emportant les notes de celle-ci (on a commencé à
+ * écrire ici, et l'on avait déjà des notes ailleurs). Tout est déposé, ou mis
+ * en file, dans l'autre chaîne avant de changer de clés : rien ne peut se
+ * perdre en route. Un nom déjà pris devient « nom 2.md », un texte identique
+ * n'est pas copié, pas plus que `ignorer` (la note d'accueil intacte).
+ * Une chaîne que personne d'autre ne peut avoir (ses mots n'ont jamais été
+ * gardés) est ensuite effacée du relais.
+ */
+export async function rejoindreEnEmportant(saisie, { ignorer = null } = {}) {
+  const ici = await clesWeb()
+  if (!ici) return rejoindreWeb(saisie)
+  let S
+  try {
+    ({ S } = await lireSaisie(saisie))
+    const cles = await preparer(S)
+    if (cles.id === ici.id) return { ok: true, chainId: cles.id, copies: 0 }
+    const clientAutre = clientDe(cles, { serverUrl: SERVER, deviceId: APPAREIL })
+    await clientAutre.etat()
+    const vaultIci = await vaultWebChaine()
+    const autre = new VaultWebChaine({ client: clientAutre, cles, attente: fileDAttente(cles.id), copie: copieHorsLigne(cles.id) })
+    const deja = new Set((await autre.lister()).map((d) => d.chemin))
+    let copies = 0
+    for (const { chemin } of await vaultIci.lister()) {
+      const texte = await vaultIci.lireTexte(chemin)
+      if (ignorer !== null && texte === ignorer) continue
+      let cible = chemin
+      const tige = chemin.replace(/\.(md|markdown)$/i, '')
+      let pareil = false
+      for (let i = 2; deja.has(cible); i++) {
+        if ((await autre.lireTexte(cible)) === texte) { pareil = true; break }
+        cible = `${tige} ${i}.md`
+      }
+      if (pareil) continue
+      await autre.ecrire(cible, texte)
+      deja.add(cible)
+      copies++
+    }
+    const jamaisGardee = !!(await motsAGarder())
+    const clientIci = client(ici)
+    arreterDirect()
+    await enregistrer(cles)
+    if (jamaisGardee && !ici.aCreer) clientIci.effacerTout().catch(() => {})
+    return { ok: true, chainId: cles.id, copies }
   } catch (err) {
     return echec(err)
   } finally {
@@ -282,7 +418,7 @@ export async function vaultWebChaine() {
     session = { chainId: cles.id, vault }
     surveillerReseau(vault)
     suivreLeDirect(vault)
-    activerDirect({ chainId: cles.id, preuve: cles.preuve, serveur: SERVER })
+    if (!cles.aCreer) activerDirect({ chainId: cles.id, preuve: cles.preuve, serveur: SERVER })
   }
   return session.vault
 }
