@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.2.3 (unreleased)
+## 2.2.3 (2026-12-01)
 
 - New icon, the same everywhere: the cursive L in morocco red on parchment, between four gilt corners.
 - New colors to match: sepia ink and morocco red on cream, dark leather and gilt at night.
