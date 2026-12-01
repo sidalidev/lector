@@ -61,6 +61,38 @@ test.describe('Synchronisation dans le navigateur', () => {
     }).toContain('Written on the train.')
   })
 
+  test('relais injoignable au démarrage : la liste et les notes jamais ouvertes ici se lisent quand même', async ({ page, context, browser }) => {
+    const mots = await nouvelleCle(page)
+    await page.keyboard.press('Meta+Shift+p')
+    await page.locator('.command-palette-input').fill('new file')
+    await page.locator('.command-palette-item').first().click()
+    await page.locator('.new-file-input').fill('Train')
+    await page.getByRole('button', { name: 'Create', exact: true }).click()
+    await expect(page.locator('.file-tree-item.file', { hasText: 'Train' })).toBeVisible()
+
+    // Second appareil : il reçoit la copie sans ouvrir la note.
+    const autre = await browser.newContext({ locale: 'en-US' })
+    const tel = await autre.newPage()
+    await relierApi(tel)
+    await tel.goto('/')
+    await seConnecter(tel, mots)
+    await expect(tel.locator('.file-tree-item.file', { hasText: 'Train' })).toBeVisible()
+    await expect.poll(() => tel.evaluate(() => new Promise((ok) => {
+      const o = indexedDB.open('lector-copie')
+      o.onsuccess = () => {
+        const db = o.result
+        const q = db.transaction('blocs').objectStore('blocs').count()
+        q.onsuccess = () => { db.close(); ok(q.result) }
+      }
+    }))).toBe(2)
+
+    await tel.route('**/v1/**', (route) => route.abort('internetdisconnected'))
+    await tel.reload()
+    await tel.locator('.file-tree-item.file', { hasText: 'Train' }).click()
+    await expect(tel.locator('.cm-lp-h1').first()).toContainText('Train')
+    await autre.close()
+  })
+
   test('quitter puis se reconnecter avec les 12 mots, enfin tout effacer', async ({ page }) => {
     const mots = await nouvelleCle(page)
 

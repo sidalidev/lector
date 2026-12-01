@@ -22,7 +22,7 @@
 // chaine-desktop.js, case « Also move my local folder to the Trash »), ni les
 // fichiers natifs de l'app mobile hors de la vue web.
 
-export const BASES_CONNUES = ['lector-keys', 'lector-chaine']
+export const BASES_CONNUES = ['lector-keys', 'lector-chaine', 'lector-copie']
 
 function supprimerBase(idb, nom) {
   return new Promise((resolve) => {

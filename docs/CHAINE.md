@@ -264,7 +264,9 @@ La synchro tourne dans le processus principal (`front/desktop/sync-manager.js`) 
 
 ### 6.5 Navigateur et mobile
 
-Pas de vault local : `fileSystem.listDirectoryFiles('cloud://')` lit le manifeste et déchiffre les `pathEnc` pour construire l'arbre ; `openFileByPath` télécharge puis déchiffre ; `writeFile` chiffre puis dépose avec `If-Match` = empreinte du bloc **lu** par cette session (`VaultWebChaine`, une instance par session). Un document modifié ailleurs après sa lecture donne 412, jamais un écrasement. L'app iOS et Android (Capacitor) utilise le même module que le navigateur. Le web n'écoute pas le flux temps réel : il relit le manifeste chaque fois que l'arbre est rechargé.
+Pas de vault local : `fileSystem.listDirectoryFiles('cloud://')` lit le manifeste et déchiffre les `pathEnc` pour construire l'arbre ; `openFileByPath` télécharge puis déchiffre ; `writeFile` chiffre puis dépose avec `If-Match` = empreinte du bloc **lu** par cette session (`VaultWebChaine`, une instance par session). Un document modifié ailleurs après sa lecture donne 412, jamais un écrasement. L'app iOS et Android (Capacitor) utilise le même module que le navigateur. Il écoute le flux temps réel tant que la page est ouverte (`chaineWeb.js`) et compare le manifeste au retour du réseau et au premier plan.
+
+**Copie hors ligne** (`copie.js`, IndexedDB `lector-copie`) : le dernier manifeste et tous les blocs vivants, tels que le relais les donne (contenus et chemins chiffrés). Complétée après chaque liste, mise à jour à chaque écriture, relue au démarrage sans réseau. Une version de la copie sert de base `If-Match` : modifiée ailleurs entre-temps, la version d'ici devient une copie, jamais un écrasement. Effacée avec les clés.
 
 ## 7. Markdown seulement, limite par document et quota
 

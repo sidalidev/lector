@@ -14,6 +14,7 @@ import { clientDe, lireSaisie, nouvelleChaine, preparer } from './chaine/service
 import { VaultWebChaine, construireArbre } from './chaine/web-vault.js'
 import { effacerDonneesLocales } from './effacementLocal.js'
 import { fileDAttente } from './chaine/attente.js'
+import { copieHorsLigne, oublierCopies } from './chaine/copie.js'
 
 // Même origine dans un navigateur ; l'app mobile sert ses pages en local et parle au serveur public.
 const NATIF = typeof window !== 'undefined' && !!window.Capacitor?.isNativePlatform?.()
@@ -156,9 +157,11 @@ async function enregistrer(cles) {
 
 async function oublierCles() {
   cache = null
+  if (session) session.vault.copie = null // un remplissage en cours s'arrête là
   session = null
   arreterDirect()
   try { await transaction('readwrite', (s) => s.delete(ENTREE)) } catch { /* rien à effacer */ }
+  try { await oublierCopies() } catch { /* rien à effacer */ }
 }
 
 const client = (cles) => clientDe(cles, { serverUrl: SERVER, deviceId: APPAREIL })
@@ -272,7 +275,7 @@ export async function vaultWebChaine() {
   const cles = await clesWeb()
   if (!cles) throw new ErreurChaine(409, 'NO_CHAIN', '')
   if (session?.chainId !== cles.id) {
-    const vault = new VaultWebChaine({ client: client(cles), cles, attente: fileDAttente(cles.id) })
+    const vault = new VaultWebChaine({ client: client(cles), cles, attente: fileDAttente(cles.id), copie: copieHorsLigne(cles.id) })
     session = { chainId: cles.id, vault }
     surveillerReseau(vault)
     suivreLeDirect(vault)

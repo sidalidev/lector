@@ -58,7 +58,7 @@ test('sans indexedDB.databases() (anciens moteurs) : les bases connues sont quan
   const idb = indexedDBSimule(['lector-keys', 'lector-chaine'], { databases: false })
   await effacerDonneesLocales({ indexedDB: idb })
   assert.deepEqual([...idb.bases], [])
-  assert.deepEqual(BASES_CONNUES, ['lector-keys', 'lector-chaine'])
+  assert.deepEqual(BASES_CONNUES, ['lector-keys', 'lector-chaine', 'lector-copie'])
 })
 
 test('une base encore ouverte ou un stockage interdit ne bloque ni ne fait lever', async () => {

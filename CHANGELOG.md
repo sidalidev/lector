@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.4 (unreleased)
+
+- On the phone and the web, all your synced notes can be read and edited offline, even after a restart and even if you never opened them on this device. The copy kept on the device stays encrypted.
+
 ## 2.2.3 (2026-12-01)
 
 - New icon, the same everywhere: the cursive L in morocco red on parchment, between four gilt corners.

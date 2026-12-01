@@ -38,11 +38,15 @@ export class VaultWebChaine {
    * @param {import('./client.js').ClientChaine} o.client
    * @param {{id, preuve, cleEnc, cleMac}} o.cles
    */
-  constructor({ client, cles, attente = null }) {
+  constructor({ client, cles, attente = null, copie = null }) {
     this.client = client;
     this.cles = cles;
     // Écritures faites sans réseau, chiffrées, envoyées au retour (attente.js).
     this.attente = attente;
+    // Copie chiffrée du casier, pour tout relire sans réseau (copie.js).
+    this.copie = copie;
+    this.depuisCopie = false; // la dernière liste vient de la copie (hors ligne)
+    this.remplissage = null;
     this.envoi = null;
     this.derniereListe = null;
     // docId → empreinte du bloc LU (ou écrit) par cette session : c'est la base
@@ -58,13 +62,21 @@ export class VaultWebChaine {
   /** Liste les documents markdown vivants : [{ chemin, docId, size, mtime }]. */
   async lister() {
     let man;
+    let horsLigne = false;
     try {
       man = await this.client.manifeste();
     } catch (err) {
+      if (!estErreurReseau(err)) throw err;
       // Hors ligne : la dernière liste connue, plus les notes créées depuis.
-      if (!estErreurReseau(err) || !this.derniereListe) throw err;
-      return this._avecAttente(this.derniereListe);
+      if (this.derniereListe) {
+        this.depuisCopie = true;
+        return this._avecAttente(this.derniereListe);
+      }
+      man = await this._copie((c) => c.manifeste());
+      if (!man) throw err;
+      horsLigne = true;
     }
+    this.depuisCopie = horsLigne;
     this.serveur = {
       bytesUsed: man.bytesUsed ?? null,
       quotaBytes: man.quotaBytes ?? null,
@@ -91,7 +103,70 @@ export class VaultWebChaine {
     );
     sortie.sort((a, b) => (a.chemin < b.chemin ? -1 : a.chemin > b.chemin ? 1 : 0));
     this.derniereListe = sortie;
+    if (!horsLigne && this.copie) {
+      await this._copie((c) => c.garderManifeste({ ...this.serveur, docs }));
+      this.remplirCopie(docs).catch(() => {});
+    }
     return this._avecAttente(sortie);
+  }
+
+  /** Opération sur la copie hors ligne : jamais bloquante (stockage plein, indisponible). */
+  async _copie(fn) {
+    if (!this.copie) return undefined;
+    try {
+      return await fn(this.copie);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Bloc de la copie, si son empreinte est la bonne ; sinon undefined. */
+  async _blocCopie(docId, sha256 = null) {
+    const c = await this._copie((x) => x.bloc(docId));
+    if (!c?.bloc || (sha256 && c.sha256 !== sha256)) return undefined;
+    return (await sha256Hex(c.bloc)) === c.sha256 ? c : undefined;
+  }
+
+  /**
+   * Complète la copie hors ligne : télécharge les blocs qui manquent ou ont
+   * changé, retire ceux des notes supprimées. Une passe à la fois ; une coupure
+   * l'arrête, la prochaine liste reprend où elle en était.
+   */
+  remplirCopie(docs) {
+    if (!this.copie) return Promise.resolve();
+    if (this.remplissage) {
+      this.aRemplir = docs;
+      return this.remplissage;
+    }
+    this.remplissage = (async () => {
+      for (let lot = docs; lot; ) {
+        this.aRemplir = null;
+        const vivants = new Map(lot.filter((d) => !d.deletedAt).map((d) => [d.docId, d.sha256]));
+        for (const docId of await this.copie.docIds()) if (!vivants.has(docId)) await this.copie.oublierBloc(docId);
+        const file = [...vivants];
+        const suivant = async () => {
+          for (let e; (e = file.shift()); ) {
+            const [docId, sha256] = e;
+            if ((await this.copie.bloc(docId))?.sha256 === sha256) continue;
+            try {
+              const r = await this.client.lire(docId);
+              await this.copie.garderBloc(docId, { bloc: r.bloc, sha256: await sha256Hex(r.bloc) });
+            } catch (err) {
+              // Supprimée entre-temps : la suivante. Réseau, limite, stockage plein : on s'arrête.
+              if (err?.status !== 404 && err?.status !== 410) {
+                file.length = 0;
+                throw err;
+              }
+            }
+          }
+        };
+        await Promise.all([suivant(), suivant(), suivant()]);
+        lot = this.aRemplir;
+      }
+    })().finally(() => {
+      this.remplissage = null;
+    });
+    return this.remplissage;
   }
 
   /** La liste, avec les notes qui n'existent encore que dans la file d'attente. */
@@ -116,7 +191,20 @@ export class VaultWebChaine {
     // Version gardée hors ligne, pas encore envoyée : c'est la plus récente.
     const enAttente = this.attente && (await this.attente.lire(docId).catch(() => null));
     if (enAttente) return dechiffrerContenuAvec(this.cles, docId, enAttente.bloc);
-    const r = await this.client.lire(docId);
+    // Copie à jour d'après un manifeste frais : rien à télécharger.
+    const attendue = this.depuisCopie ? null : this.connus.get(docId);
+    let r = attendue ? await this._blocCopie(docId, attendue) : undefined;
+    if (!r) {
+      try {
+        r = await this.client.lire(docId);
+        const { bloc } = r;
+        await this._copie(async (c) => c.garderBloc(docId, { bloc, sha256: await sha256Hex(bloc) }));
+      } catch (err) {
+        if (!estErreurReseau(err)) throw err;
+        r = await this._blocCopie(docId);
+        if (!r) throw err;
+      }
+    }
     const clair = await dechiffrerContenuAvec(this.cles, docId, r.bloc);
     const sha256 = await sha256Hex(r.bloc);
     this.lus.set(docId, sha256);
@@ -155,6 +243,7 @@ export class VaultWebChaine {
     const sha256 = await sha256Hex(r.bloc);
     this.connus.set(docId, sha256);
     this.clairs.set(docId, { sha256, clair });
+    await this._copie((c) => c.garderBloc(docId, { bloc: r.bloc, sha256 }));
     return { texte: new TextDecoder("utf-8").decode(clair), sha256 };
   }
 
@@ -252,6 +341,7 @@ export class VaultWebChaine {
       this.lus.set(docId, sha256);
       this.connus.set(docId, sha256);
       this.clairs.set(docId, { sha256, clair });
+      await this._copieEcrite({ docId, bloc, sha256, pathEnc, mtime });
       return r;
     } catch (err) {
       if (err?.status === 412 && surConflit === "copie") return this._conflit(chemin, docId, clair);
@@ -329,6 +419,7 @@ export class VaultWebChaine {
           const sha = await sha256Hex(e.bloc);
           this.lus.set(e.docId, sha);
           this.connus.set(e.docId, sha);
+          await this._copieEcrite({ docId: e.docId, bloc: e.bloc, sha256: sha, pathEnc: e.pathEnc, mtime: e.mtime });
         } catch (err) {
           if (estErreurReseau(err)) throw err;
           if (err?.status !== 412 && err?.status !== 409) continue; // refus (place, taille) : la note reste sur l'appareil
@@ -358,6 +449,20 @@ export class VaultWebChaine {
     this.lus.set(docId, "");
     this.connus.set(docId, "");
     this.clairs.delete(docId);
+    await this._copie(async (c) => {
+      await c.oublierBloc(docId);
+      const m = await c.manifeste();
+      if (m) await c.garderManifeste({ ...m, docs: m.docs.filter((d) => d.docId !== docId) });
+    });
+  }
+
+  /** Une note vient d'être déposée : la copie hors ligne la connaît tout de suite. */
+  async _copieEcrite({ docId, bloc, sha256, pathEnc, mtime }) {
+    await this._copie(async (c) => {
+      await c.garderBloc(docId, { bloc, sha256 });
+      const m = await c.manifeste();
+      if (m) await c.garderManifeste({ ...m, docs: [...m.docs.filter((d) => d.docId !== docId), { docId, pathEnc, sha256, size: bloc.length, mtime }] });
+    });
   }
 }
 
