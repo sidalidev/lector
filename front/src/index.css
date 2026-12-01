@@ -88,48 +88,48 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/* Jetons de la charte. Lector : encre sapin et miel. Toutes les paires
+/* Jetons de la charte. Lector : maroquin, sépia et dorure. Toutes les paires
    texte / fond sont au moins AA (4,5:1), les traits et icônes au moins 3:1. */
 :root {
   color-scheme: light;
 
-  /* Fonds : crème miel, à plat */
+  /* Fonds : crème, à plat */
   --bg-primary: #FBF7EF;
   --bg-secondary: #F3EDE1;
   --bg-sidebar: #F6F1E6;
   --surface: #FFFDF8;
   --surface-rgb: 255, 253, 248;
-  --ink-rgb: 31, 42, 34;
+  --ink-rgb: 46, 29, 20;
   --bg-rgb: 251, 247, 239;
-  --shadow-rgb: 31, 42, 34;
+  --shadow-rgb: 46, 29, 20;
   --info-rgb: 46, 127, 161;
   --on-danger: #FFFFFF;
   --on-success: #FBF7EF;
   --on-ai: #FBF7EF;
 
-  /* Texte : encre sapin */
-  --text-primary: #1F2A22;
-  --text-secondary: #4A5A4F;
-  --text-muted: #5F6E64;
+  /* Texte : encre sépia */
+  --text-primary: #2E1D14;
+  --text-secondary: #5E4A3C;
+  --text-muted: #705C4D;
   --border: #E5DCCB;
   --border-strong: #D3C6AE;
   --border-light: var(--border);
   --bg-hover: rgba(var(--ink-rgb), 0.05);
 
-  /* Miel */
-  --accent: #E9A23B;
-  --accent-hover: #DB922A;
-  --accent-rgb: 233, 162, 59;
-  --on-accent: #1F2A22;
-  --accent-text: #8A5A12;
-  --accent-icon: #B9771C;
-  --accent-soft: #F4E3C3;
-  --on-accent-soft: #6B4A12;
-  --highlight: rgba(233, 162, 59, 0.24);
+  /* Maroquin, la couleur du logo */
+  --accent: #6E2A22;
+  --accent-hover: #571F19;
+  --accent-rgb: 110, 42, 34;
+  --on-accent: #FBF7EF;
+  --accent-text: #6E2A22;
+  --accent-icon: #6E2A22;
+  --accent-soft: #F0E0C2;
+  --on-accent-soft: #5A211B;
+  --highlight: rgba(217, 169, 78, 0.28);
 
   /* Couleurs sémantiques, stables */
-  --danger: #B3261E;
-  --danger-rgb: 179, 38, 30;
+  --danger: #C4281C;
+  --danger-rgb: 196, 40, 28;
   --danger-bg: #FBE9E6;
   --danger-border: #F0C3BD;
   --success: #2F5D46;
@@ -144,8 +144,8 @@
   --ai-rgb: 122, 111, 176;
 
   /* Coloration du code, sur --bg-secondary : toutes AA */
-  --code-text: #1F2A22;
-  --code-comment: #5F6E64;
+  --code-text: #2E1D14;
+  --code-comment: #705C4D;
   --code-keyword: #8A5A12;
   --code-function: #2F5D46;
   --code-string: #1F6683;
@@ -169,9 +169,9 @@
   /* À plat : pas d'ombre sur les cartes, une ombre douce pour ce qui flotte */
   --shadow-sm: none;
   --shadow-md: none;
-  --shadow-lg: 0 8px 28px rgba(31, 42, 34, 0.14);
-  --shadow-float: 0 6px 20px rgba(31, 42, 34, 0.12);
-  --backdrop: rgba(18, 32, 26, 0.3);
+  --shadow-lg: 0 8px 28px rgba(46, 29, 20, 0.14);
+  --shadow-float: 0 6px 20px rgba(46, 29, 20, 0.12);
+  --backdrop: rgba(28, 19, 14, 0.3);
 
   /* Surfaces flottantes : pleines, sans flou ni reflet */
   --glass-bg: #FFFDF8;
@@ -194,34 +194,35 @@
   :root {
     color-scheme: dark;
 
-    /* Sapin nuit */
-    --bg-primary: #12201A;
-    --bg-secondary: #1C2E26;
-    --bg-sidebar: #152620;
-    --surface: #1C2E26;
-    --surface-rgb: 28, 46, 38;
+    /* Cuir sombre et dorure */
+    --bg-primary: #1C130E;
+    --bg-secondary: #2A1D16;
+    --bg-sidebar: #221711;
+    --surface: #2A1D16;
+    --surface-rgb: 42, 29, 22;
     --ink-rgb: 243, 238, 227;
-    --bg-rgb: 18, 32, 26;
+    --bg-rgb: 28, 19, 14;
     --shadow-rgb: 0, 0, 0;
     --info-rgb: 91, 176, 211;
-    --on-danger: #1F2A22;
-    --on-success: #12201A;
-    --on-ai: #1F2A22;
+    --on-danger: #2E1D14;
+    --on-success: #1C130E;
+    --on-ai: #2E1D14;
 
     --text-primary: #F3EEE3;
-    --text-secondary: #9FB3A8;
-    --text-muted: #8EA397;
-    --border: #2B4237;
-    --border-strong: #3A5548;
+    --text-secondary: #BBA896;
+    --text-muted: #A79483;
+    --border: #3D2C22;
+    --border-strong: #533D30;
 
-    --accent: #E9A23B;
-    --accent-hover: #F0B456;
-    --on-accent: #1F2A22;
-    --accent-text: #F0B456;
-    --accent-icon: #E9A23B;
-    --accent-soft: #3D4129;
-    --on-accent-soft: #F3C77F;
-    --highlight: rgba(233, 162, 59, 0.26);
+    --accent: #D9A94E;
+    --accent-rgb: 217, 169, 78;
+    --accent-hover: #E5BC6C;
+    --on-accent: #2E1D14;
+    --accent-text: #E5BC6C;
+    --accent-icon: #D9A94E;
+    --accent-soft: #43301F;
+    --on-accent-soft: #EFCB8B;
+    --highlight: rgba(217, 169, 78, 0.26);
 
     --danger: #F2A49C;
     --danger-rgb: 242, 164, 156;
@@ -229,16 +230,16 @@
     --danger-border: #6B3A34;
     --success: #8FD0AE;
     --success-rgb: 143, 208, 174;
-    --warning: #F0B456;
-    --star: #E9A23B;
+    --warning: #E5BC6C;
+    --star: #D9A94E;
     --info: #5BB0D3;
     --color-ai: #B3AAE0;
     --color-ai-hover: #C6BFEA;
     --ai-rgb: 179, 170, 224;
 
     --code-text: #F3EEE3;
-    --code-comment: #8EA397;
-    --code-keyword: #F0B456;
+    --code-comment: #A79483;
+    --code-keyword: #E5BC6C;
     --code-function: #8FD0AE;
     --code-string: #7CC3E0;
     --code-number: #C6BFEA;
@@ -246,10 +247,10 @@
 
     --shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.36);
     --shadow-float: 0 6px 20px rgba(0, 0, 0, 0.3);
-    --backdrop: rgba(5, 12, 9, 0.6);
+    --backdrop: rgba(10, 6, 4, 0.6);
 
-    --glass-bg: #1C2E26;
-    --glass-border: 1px solid #2B4237;
+    --glass-bg: #2A1D16;
+    --glass-border: 1px solid #3D2C22;
   }
 }
 

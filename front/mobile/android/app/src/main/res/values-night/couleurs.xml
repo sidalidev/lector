@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="lector_fond">#12201A</color>
+    <color name="lector_fond">#1C130E</color>
     <bool name="barres_claires">false</bool>
 </resources>

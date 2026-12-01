@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.3 (unreleased)
+
+- New icon, the same everywhere: the cursive L in morocco red on parchment, between four gilt corners.
+- New colors to match: sepia ink and morocco red on cream, dark leather and gilt at night.
+
 ## 2.2.0 (unreleased)
 
 Lector stays a light Markdown editor: everything not about writing or viewing Markdown is gone, so the app starts fast and stays fast while you type. Details and reasons in [docs/REMOVED.md](docs/REMOVED.md).

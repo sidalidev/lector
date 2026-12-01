@@ -156,7 +156,7 @@ function createWindow() {
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 16 },
     // Fond de la charte avant la première image : crème miel ou sapin nuit.
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#12201A' : '#FBF7EF',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1C130E' : '#FBF7EF',
     webPreferences: {
       partition: PARTITION,
       preload: path.join(__dirname, 'preload.js'),
