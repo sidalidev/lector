@@ -38,6 +38,7 @@ const TodayView = lazy(() => import('./components/TodayView'));
 const NewTask = lazy(() => import('./components/NewTask'));
 // Co-écriture : chargée à l'ouverture du panneau seulement (Yjs hors du paquet principal).
 const SharePanel = lazy(() => import('./components/collab/SharePanel'));
+const DemandeNotif = lazy(() => import('./components/DemandeNotif'));
 const Historique = lazy(() => import('./components/Historique'));
 // Navigateur : la clé de 12 mots tient lieu de compte (créer ou se connecter).
 const EntreeWeb = lazy(() => import('./components/EntreeWeb'));
@@ -134,9 +135,15 @@ function App() {
   }, []);
 
   // On mobile with no doc, auto-open the files popover
+  // ... and close it once a doc opens by itself (last session, reminder tapped)
+  const popoverAuto = useRef(false);
   useEffect(() => {
     if (isMobile && rootDirPath && !currentDoc && !showToday) {
+      popoverAuto.current = true;
       setMobilePopover('files');
+    } else if (currentDoc && popoverAuto.current) {
+      popoverAuto.current = false;
+      setMobilePopover(null);
     }
   }, [isMobile, rootDirPath, currentDoc, showToday]);
 
@@ -335,6 +342,12 @@ function App() {
     try {
       if (window.electron?.setRootDir && vaultPath !== 'cloud://') {
         await window.electron.setRootDir(vaultPath);
+      }
+      // Téléphone : le prochain démarrage revient ici, pas au dossier local d'avant.
+      if (vaultPath === 'cloud://' && fileSystem.isCapacitor()) {
+        localStorage.setItem(SOURCE_TYPE_KEY, 'cloud');
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ rootDirPath: vaultPath }));
+        localStorage.setItem(ONBOARDING_DONE_KEY, '1');
       }
       setRootDirPath(vaultPath);
       setShowSourcePicker(false);
@@ -1054,6 +1067,9 @@ function App() {
 
       {/* Synchronisation */}
       {panneauSynchro}
+
+      {/* Téléphone : notifications, demandées quand une note a un rappel */}
+      {fileSystem.isCapacitor() && <Suspense fallback={null}><DemandeNotif /></Suspense>}
 
       {/* Ajout rapide d'une tâche (Inbox.md) */}
       {showNewTask && (

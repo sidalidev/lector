@@ -36,6 +36,28 @@ export async function restaurerChaineOrdinateur({ sourceChoisie, setRootDirPath,
 export async function restaurerSessionNative({ setRootDirPath, setShowSourcePicker }) {
   const sourceType = localStorage.getItem(SOURCE_TYPE_KEY);
 
+  // Téléphone avec une chaîne : toujours son vault, hors ligne compris, comme
+  // sur ordinateur et dans le navigateur.
+  if (fileSystem.isCapacitor()) {
+    let session = null
+    try { session = JSON.parse(localStorage.getItem(SESSION_KEY)) } catch { /* session illisible */ }
+    const { aUneChaine } = await import('./chaineWeb')
+    if (await aUneChaine()) {
+      localStorage.setItem(SOURCE_TYPE_KEY, 'cloud')
+      setRootDirPath('cloud://')
+      setShowSourcePicker(false)
+      // Lancée en touchant un rappel : c'est sa note qui s'ouvre.
+      const { lanceParRappel } = await import('./rappels')
+      if (session?.filePath?.startsWith('cloud://') && !(await lanceParRappel())) await fileSystem.openFileByPath(session.filePath)
+      return
+    }
+    if (sourceType === 'cloud' || session?.rootDirPath?.startsWith('cloud://')) {
+      localStorage.removeItem(SOURCE_TYPE_KEY)
+      setShowSourcePicker(true)
+      return
+    }
+  }
+
   // No source type saved → show picker
   if (!sourceType) {
     setShowSourcePicker(true);
@@ -88,7 +110,8 @@ export async function restaurerSessionNative({ setRootDirPath, setShowSourcePick
         if (session?.rootDirPath) {
           setRootDirPath(session.rootDirPath)
           setShowSourcePicker(false)
-          if (session?.filePath) {
+          const { lanceParRappel } = await import('./rappels')
+          if (session?.filePath && !(await lanceParRappel())) {
             await fileSystem.openFileByPath(session.filePath)
           }
         } else {

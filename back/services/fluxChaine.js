@@ -5,6 +5,16 @@ const MAX_PAR_CHAINE = 20
 const MAX_PAR_IP = 10
 const MAX_TOTAL = 500
 const PING_MS = 25_000
+// Téléphone en veille : chaque ping réveille le processeur et la radio. Le
+// client demande un rythme plus lent (X-Lector-Ping, en secondes), borné ici.
+const PING_MAX_MS = 5 * 60_000
+
+/** Période des pings demandée par X-Lector-Ping, entre 25 s et 5 min ; 25 s par défaut. */
+function periodePing(entete) {
+  const s = /^\d{1,4}$/.test(String(entete ?? '')) ? Number(entete) * 1000 : PING_MS
+  return Math.min(PING_MAX_MS, Math.max(PING_MS, s))
+}
+
 // Un lecteur qui laisse plus que cela en attente est coupé : sans cette borne,
 // un flux jamais lu ferait grossir la mémoire du serveur à chaque écriture. Il
 // se reconnecte, et la synchro suivante rattrape ce qu'il a manqué.
@@ -25,7 +35,7 @@ function ecrire(res, texte) {
  * sans rien écrire si une limite de connexions est atteinte (l'appelant
  * répond alors lui-même).
  */
-function ouvrir(chainId, res, ip) {
+function ouvrir(chainId, res, ip, pingMs = PING_MS) {
   const liste = abonnes.get(chainId) || new Set()
   const ouvertsIp = parIp.get(ip) || 0
   if (total >= MAX_TOTAL || liste.size >= MAX_PAR_CHAINE || ouvertsIp >= MAX_PAR_IP) return false
@@ -42,7 +52,7 @@ function ouvrir(chainId, res, ip) {
   parIp.set(ip, ouvertsIp + 1)
   total += 1
 
-  const ping = setInterval(() => ecrire(res, ': ping\n\n'), PING_MS)
+  const ping = setInterval(() => ecrire(res, ': ping\n\n'), pingMs)
   res.on('close', () => {
     clearInterval(ping)
     if (liste.delete(res)) {
@@ -76,4 +86,4 @@ function fermer(chainId) {
   }
 }
 
-module.exports = { ouvrir, diffuser, fermer }
+module.exports = { ouvrir, diffuser, fermer, periodePing }

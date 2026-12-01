@@ -8,7 +8,7 @@
 //
 // Pour chaque chaîne, on compte donc les réseaux distincts qui ont lu dans les
 // dernières 24 heures (fenêtre glissante). Au-delà de CHAIN_READ_NETWORKS_MAX
-// (8 par défaut), les lectures d'un nouveau réseau répondent 429
+// (40 par défaut : un téléphone connecté en permanence change souvent de réseau), les lectures d'un nouveau réseau répondent 429
 // CHAIN_READ_LIMITED ; les réseaux déjà vus continuent.
 //
 // Vie privée :
@@ -148,7 +148,7 @@ function creerCompteurReseaux({ max, fenetreMs, actif = true, maintenant = Date.
 }
 
 const reseauxLecteurs = creerCompteurReseaux({
-  max: entierEnv('CHAIN_READ_NETWORKS_MAX', 8),
+  max: entierEnv('CHAIN_READ_NETWORKS_MAX', 40),
   fenetreMs: entierEnv('CHAIN_READ_NETWORKS_WINDOW_MS', JOUR_MS),
   actif: process.env.CHAIN_RATE_LIMITS !== 'off',
 })

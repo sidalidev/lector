@@ -244,6 +244,20 @@ export function rappelsAProgrammer(taches, maintenant = Date.now(), max = 50) {
     .slice(0, max)
 }
 
+/**
+ * Rappels confiés au moteur natif d'Android (Rappels.java) : toutes les tâches
+ * ouvertes à venir, et celles des dernières 24 h (arrivées en retard, ou dont
+ * la notification affichée doit rester). `local` : l'heure murale, pour que le
+ * téléphone suive un changement de fuseau sans relire les notes.
+ */
+export function rappelsNatifs(taches, maintenant = Date.now(), max = 400) {
+  const liste = rappelsAProgrammer(taches, maintenant - 24 * 3600 * 1000, max)
+  return liste.map((r) => {
+    const d = new Date(r.quand)
+    return { ...r, local: `${jourLocal(d)}T${deux(d.getHours())}:${deux(d.getMinutes())}` }
+  })
+}
+
 /** Nom affiché d'une note : dernier segment du chemin, sans .md. */
 export function nomDeNote(chemin) {
   let c = String(chemin || '')

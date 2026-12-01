@@ -268,6 +268,8 @@ Pas de vault local : `fileSystem.listDirectoryFiles('cloud://')` lit le manifest
 
 **Copie hors ligne** (`copie.js`, IndexedDB `lector-copie`) : le dernier manifeste et tous les blocs vivants, tels que le relais les donne (contenus et chemins chiffrés). Complétée après chaque liste, mise à jour à chaque écriture, relue au démarrage sans réseau. Une version de la copie sert de base `If-Match` : modifiée ailleurs entre-temps, la version d'ici devient une copie, jamais un écrasement. Effacée avec les clés.
 
+**Android, app fermée** (`SyncService.java`) : service de premier plan qui garde le flux ouvert (`X-Lector-Ping: 240`, un ping toutes les 4 min, borné de 25 s à 5 min par le relais). À chaque changement, retour du réseau ou manifeste modifié (`If-None-Match`, 304 sans corps), une vue web cachée (`Fond.java`, `fond.html`, `fond.js`) sur l'origine de l'app envoie les notes en attente, complète la copie hors ligne et rend les rappels à `Rappels.java` (une alarme exacte, heures murales). Le service n'a que l'id et la preuve. Secours : alarme de garde (10 min), `FilSync` (15 min), `START_STICKY`, démarrage du téléphone. Un refus `CHAIN_*` (403, 404) l'arrête. Les envois en attente passent par un verrou (`navigator.locks`) : jamais deux à la fois.
+
 ## 7. Markdown seulement, limite par document et quota
 
 **Filtre client, dans les deux sens** (`estMarkdown`) :
@@ -390,10 +392,10 @@ Sans compte, les seules défenses hors quota sont en mémoire, par IP (`back/ser
 Une chaîne sert aux appareils d'une même personne. Pour qu'elle ne devienne pas un casier de partage entre inconnus (les 12 mots postés quelque part), le serveur compte, pour chaque chaîne, les **réseaux distincts qui lisent** sur une fenêtre glissante de 24 heures (`back/services/reseauxLecteurs.js`) :
 - un réseau est le préfixe de l'adresse : /24 en IPv4 (adresses `::ffff:a.b.c.d` comprises), /48 en IPv6 ;
 - le préfixe n'est gardé que sous forme d'empreinte HMAC-SHA256 avec un **sel aléatoire tiré au démarrage et remplacé toutes les 24 heures** ; l'ancien sel reste 24 heures de plus pour reconnaître un réseau vu juste avant la rotation, puis il est oublié et plus aucune empreinte ne se relie à un réseau ;
-- tout vit dans une `Map` du processus : **jamais sur le disque, jamais dans les journaux**, tout disparaît au redémarrage. Au plus 20 empreintes par chaîne (avec la date de leur dernière lecture) ;
+- tout vit dans une `Map` du processus : **jamais sur le disque, jamais dans les journaux**, tout disparaît au redémarrage. Au plus 40 empreintes par chaîne (avec la date de leur dernière lecture) ;
 - seules les requêtes `GET` (état, manifeste, blocs, flux) **à la bonne preuve** comptent : sans `P`, personne ne peut user le budget d'une chaîne et bloquer son propriétaire ;
 - un réseau sort du compte 24 heures après sa dernière lecture ;
-- au-delà de **8 réseaux distincts** (`CHAIN_READ_NETWORKS_MAX`), une lecture depuis un **nouveau** réseau répond **429** `CHAIN_READ_LIMITED` avec `Retry-After` (le temps avant que le plus ancien réseau sorte du compte) ; les réseaux déjà vus continuent, les écritures ne sont pas concernées. Le journal note une fois par jour et par chaîne `[chain <8 hex>] read refused: too many networks today`, sans adresse ;
+- au-delà de **40 réseaux distincts** (`CHAIN_READ_NETWORKS_MAX`), une lecture depuis un **nouveau** réseau répond **429** `CHAIN_READ_LIMITED` avec `Retry-After` (le temps avant que le plus ancien réseau sorte du compte) ; les réseaux déjà vus continuent, les écritures ne sont pas concernées. Le journal note une fois par jour et par chaîne `[chain <8 hex>] read refused: too many networks today`, sans adresse ;
 - l'effacement du casier oublie ses empreintes.
 
 Un usage normal en reste très loin : un ordinateur à la maison, un téléphone qui change d'adresse en 4G ou 5G (souvent dans quelques /24 de l'opérateur), le Wi-Fi d'un lieu de travail, un hôtel. Les clients affichent un message en clair (« This chain was opened from too many different networks today, so new ones are paused for now… »), jamais le code ; dans le navigateur, l'écran de la chaîne s'ouvre pour l'expliquer, sans rien oublier.

@@ -185,7 +185,9 @@ test("saisie : mots invalides refusés localement, mots d'une autre chaîne refu
   assert.equal((await lireSaisie(mots.join(" ").toUpperCase())).id, A.cles.id);
   assert.equal((await lireSaisie(`lector-chaine:${Buffer.from(S).toString("base64url")}`)).id, A.cles.id);
   const faux = [...mots];
-  faux[11] = faux[11] === "abandon" ? "ability" : "abandon";
+  // « abandon » et « ability » ne diffèrent que par la somme de contrôle : l'un des deux est toujours faux.
+  faux[11] = "abandon";
+  if (await lireSaisie(faux.join(" ")).then(() => true, () => false)) faux[11] = "ability";
   await assert.rejects(lireSaisie(faux.join(" ")), (e) => e instanceof ErreurSaisie && e.code === "CHECKSUM");
   await assert.rejects(lireSaisie(`${mots.slice(0, 11).join(" ")} zzzz`), (e) => e.code === "UNKNOWN_WORD" && e.detail === "zzzz");
   await assert.rejects(lireSaisie(mots.slice(0, 11).join(" ")), (e) => e.code === "WORD_COUNT");

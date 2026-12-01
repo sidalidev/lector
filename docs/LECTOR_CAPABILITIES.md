@@ -76,7 +76,7 @@ La note s'ouvre directement dans l'éditeur, façon Bear : le Markdown est mis e
 - `⏰ AAAA-MM-JJ HH:mm` pour un rappel à l'heure, `📅 AAAA-MM-JJ` pour une échéance (rappel à 9 h)
 - **Today**, en haut de la barre latérale : tâches en retard, du jour et des 7 prochains jours, toutes notes confondues
 - **New task** (`Cmd+N` sur ordinateur, ou la palette) : une ligne dans `Inbox.md`, avec date et heure facultatives
-- Notifications locales programmées par chaque appareil, aucun serveur ne connaît les rappels
+- Notifications locales programmées par chaque appareil, aucun serveur ne connaît les rappels ; Android : à l'heure exacte, à jour app fermée (service de synchro en direct, sans Google)
 
 ---
 

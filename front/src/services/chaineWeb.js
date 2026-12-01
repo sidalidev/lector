@@ -14,13 +14,14 @@ import { clientDe, lireSaisie, nouvelleChaine, preparer } from './chaine/service
 import { VaultWebChaine, construireArbre } from './chaine/web-vault.js'
 import { effacerDonneesLocales } from './effacementLocal.js'
 import { fileDAttente } from './chaine/attente.js'
+import { activerDirect, arreterDirectNatif } from './directNatif'
 import { copieHorsLigne, oublierCopies } from './chaine/copie.js'
 
 // Même origine dans un navigateur ; l'app mobile sert ses pages en local et parle au serveur public.
-const NATIF = typeof window !== 'undefined' && !!window.Capacitor?.isNativePlatform?.()
+const NATIF = typeof window !== 'undefined' && (!!window.Capacitor?.isNativePlatform?.() || !!window.LectorFond)
 export const SERVER = !NATIF && typeof location !== 'undefined' && /^https?:$/.test(location.protocol)
   ? `${location.protocol}//${location.host}`
-  : 'https://lector.dockerbop.fr'
+  : (typeof __RELAIS__ === 'string' ? __RELAIS__ : 'https://lector.dockerbop.fr')
 
 // Notes gardées hors ligne : envoyées au retour du réseau, au démarrage, et
 // toutes les 30 s tant qu'il en reste (navigator.onLine se trompe parfois).
@@ -76,7 +77,8 @@ function suivreLeDirect(vault) {
 }
 
 // Identifiant de cette page, pour ne pas recevoir l'écho de ses propres écritures.
-const APPAREIL = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null
+// Le passage de fond d'Android porte celui du service qui écoute le flux.
+const APPAREIL = globalThis.LectorFond?.appareil?.() || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null)
 
 const BASE = 'lector-chaine'
 const MAGASIN = 'cles'
@@ -160,6 +162,7 @@ async function oublierCles() {
   if (session) session.vault.copie = null // un remplissage en cours s'arrête là
   session = null
   arreterDirect()
+  arreterDirectNatif()
   try { await transaction('readwrite', (s) => s.delete(ENTREE)) } catch { /* rien à effacer */ }
   try { await oublierCopies() } catch { /* rien à effacer */ }
 }
@@ -279,8 +282,18 @@ export async function vaultWebChaine() {
     session = { chainId: cles.id, vault }
     surveillerReseau(vault)
     suivreLeDirect(vault)
+    activerDirect({ chainId: cles.id, preuve: cles.preuve, serveur: SERVER })
   }
   return session.vault
+}
+
+/**
+ * Vault d'un passage de fond (Android, app fermée) : ni flux, ni surveillance
+ * du réseau, ni interface. null sans chaîne.
+ */
+export async function vaultDeFond() {
+  const cles = await clesWeb()
+  return cles ? new VaultWebChaine({ client: client(cles), cles, attente: fileDAttente(cles.id), copie: copieHorsLigne(cles.id) }) : null
 }
 
 /**

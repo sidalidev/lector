@@ -11,6 +11,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdatePlugin.class);
         registerPlugin(CredentialsPlugin.class);
         registerPlugin(HaptiquePlugin.class);
+        registerPlugin(RappelsPlugin.class);
+        registerPlugin(DirectPlugin.class);
         super.onCreate(savedInstanceState);
         // The config sets one background for both modes: use the theme one
         // (values / values-night) so dark mode never flashes cream at launch.

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { Plus, BellOff, Timer } from 'lucide-react'
+import { Plus, BellOff } from 'lucide-react'
 import {
-  abonner, etatTaches, etatPermission, demanderPermission, etatExact, demanderExact,
+  abonner, etatTaches, etatPermission, demanderPermission,
   basculerDansNote, actualiser,
 } from '../services/rappels'
 import { vueAujourdhui, nomDeNote, ajouterJours, jourLocal } from '../services/taches/taches.js'
@@ -71,12 +71,10 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
   const [enVol, setEnVol] = useState(() => new Map())
   const [erreur, setErreur] = useState(null)
   const [permission, setPermission] = useState(null)
-  const [exact, setExact] = useState(null)
 
   useEffect(() => { setMaintenant(Date.now()) }, [etat.maj])
   useEffect(() => {
     etatPermission().then(setPermission)
-    etatExact().then(setExact)
   }, [etat.maj])
 
   const aujourdhui = jourLocal(maintenant)
@@ -109,11 +107,6 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
     actualiser(rootDirPath)
   }
 
-  const surLaMinute = async () => {
-    setExact(await demanderExact())
-    actualiser(rootDirPath)
-  }
-
   const exemple = `${ajouterJours(aujourdhui, 1)} 09:00`
   const props = { aujourdhui, enVol, onCocher: cocher, onOuvrir: onOpenTask }
 
@@ -140,13 +133,6 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
         )}
         {rappelsAVenir && permission === 'denied' && (
           <div className="today-note"><BellOff size={16} /><span>{t('tasks.notifDenied')}</span></div>
-        )}
-        {rappelsAVenir && permission === 'granted' && exact === 'off' && (
-          <div className="today-note">
-            <Timer size={16} />
-            <span>{t('tasks.exactOff')}</span>
-            <button onClick={surLaMinute}>{t('tasks.exactOn')}</button>
-          </div>
         )}
         {erreur && <div className="today-error" role="alert">{erreur}</div>}
 

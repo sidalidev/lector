@@ -403,7 +403,11 @@ export class VaultWebChaine {
   envoyerEnAttente({ refus = false } = {}) {
     if (!this.attente) return Promise.resolve(0);
     if (this.envoi) return this.envoi;
-    this.envoi = (async () => {
+    // Un seul envoi à la fois, toutes pages confondues (onglets, passage de fond
+    // d'Android) : deux envois de la même note donneraient une copie de trop.
+    const verrou = globalThis.navigator?.locks;
+    const exclusif = (fn) => (verrou ? verrou.request(`lector-envoi-${this.cles.id}`, fn) : fn());
+    this.envoi = exclusif(async () => {
       let envoyes = 0;
       for (const e of await this.attente.toutes()) {
         // Refusée faute de place : retentée au démarrage ou à sa prochaine écriture.
@@ -424,6 +428,12 @@ export class VaultWebChaine {
           if (estErreurReseau(err)) throw err;
           if (err?.status !== 412 && err?.status !== 409) continue; // refus (place, taille) : la note reste sur l'appareil
           const clair = await dechiffrerContenuAvec(this.cles, e.docId, e.bloc);
+          // Déjà arrivée (réponse perdue en route) : le casier a ce texte, pas de copie.
+          if (await this._dejaAuCasier(e.docId, clair)) {
+            await this.attente.oublier(e.docId);
+            envoyes++;
+            continue;
+          }
           await this.attente.oublier(e.docId);
           this.clairs.delete(e.docId);
           await this.ecrire(e.chemin.replace(/\.md$/i, "") + " (offline copy).md", clair);
@@ -434,11 +444,27 @@ export class VaultWebChaine {
         envoyes++;
       }
       return envoyes;
-    })().finally(async () => {
+    }).finally(async () => {
       this.envoi = null;
       signalerAttente(attendentLeReseau(await this.attente.toutes().catch(() => [])));
     });
     return this.envoi;
+  }
+
+  /** Le casier a-t-il déjà exactement ce texte pour ce document ? */
+  async _dejaAuCasier(docId, clair) {
+    try {
+      const r = await this.client.lire(docId);
+      const distant = await dechiffrerContenuAvec(this.cles, docId, r.bloc);
+      if (!egaux(distant, clair)) return false;
+      const sha256 = await sha256Hex(r.bloc);
+      this.lus.set(docId, sha256);
+      this.connus.set(docId, sha256);
+      return true;
+    } catch (err) {
+      if (estErreurReseau(err)) throw err;
+      return false;
+    }
   }
 
   /** Supprime avec If-Match : 412 si le document a changé ailleurs depuis sa lecture. */

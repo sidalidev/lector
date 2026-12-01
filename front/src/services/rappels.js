@@ -3,9 +3,9 @@
 // Chaque appareil lit ses notes, trouve les tâches datées (taches/taches.js) et
 // programme lui-même ses notifications LOCALES. Aucun serveur ne connaît un
 // rappel : sur le relais, les notes restent des blocs chiffrés.
-//   - Android et iOS : @capacitor/local-notifications (AlarmManager, aucun
-//     service Google). Alarme inexacte par défaut ; exacte seulement si
-//     l'utilisateur l'a demandée et que le système l'accorde.
+//   - Android : moteur natif de Lector (Rappels.java), alarmes à l'heure exacte,
+//     aucun service Google. App fermée, SyncService relit les notes (fond.js).
+//   - iOS : @capacitor/local-notifications.
 //   - Ordinateur : le processus principal d'Electron tient les minuteurs et
 //     affiche les notifications tant que l'app tourne, fenêtre fermée comprise.
 //   - Web : API Notification, tant que l'onglet est ouvert.
@@ -13,12 +13,10 @@
 // à la fin d'une synchro et après une écriture de Lector.
 
 import fileSystem from './fileSystem'
-import { analyserNote, rappelsAProgrammer, basculerTache, jourLocal, ligneTache, ajouterAInbox } from './taches/taches.js'
+import { analyserNote, rappelsAProgrammer, rappelsNatifs, basculerTache, jourLocal, ligneTache, ajouterAInbox } from './taches/taches.js'
 import { cheminDans } from '../utils/chemins'
 
 const NOM_INBOX = 'Inbox.md'
-const CLE_EXACT = 'lector-rappels-exacts'
-const CANAL = 'reminders'
 const MAX_DELAI_WEB = 24 * 60 * 60 * 1000 // un minuteur par jour au plus, réarmé à la relecture suivante
 const PARALLELE = 4
 
@@ -30,7 +28,20 @@ const estMarkdown = (nom) => /\.(md|markdown)$/i.test(nom || '')
 // Le plugin est rendu dans un objet : une promesse résolue avec un plugin
 // Capacitor (un Proxy) le prend pour un « thenable » et ne se résout jamais.
 let pluginNotif = null
+let pluginRappels = null
+/** Même forme que le plugin d'iOS pour les permissions (objet simple, jamais le Proxy). */
+async function moteurAndroid() {
+  if (!pluginRappels) pluginRappels = (await import('@capacitor/core')).registerPlugin('Rappels')
+  return {
+    checkPermissions: () => pluginRappels.checkPermissions(),
+    requestPermissions: () => pluginRappels.requestPermissions(),
+    programmer: (o) => pluginRappels.programmer(o),
+    lancement: () => pluginRappels.lancement(),
+    addListener: (nom, fn) => pluginRappels.addListener(nom, fn),
+  }
+}
 async function notifications() {
+  if (android()) return { LN: await moteurAndroid() }
   if (!pluginNotif) pluginNotif = (await import('@capacitor/local-notifications')).LocalNotifications
   return { LN: pluginNotif }
 }
@@ -145,7 +156,7 @@ export function actualiser(root) {
       const { taches, complet } = await collecterTaches(root)
       if (etat.root !== root) return
       publier({ taches, pret: true, complet })
-      if (complet) await programmer(rappelsAProgrammer(taches, Date.now()))
+      if (complet) await (android() ? programmerAndroid(root, taches) : programmer(rappelsAProgrammer(taches, Date.now())))
     } catch (err) {
       console.warn('[Lector] Reminders not refreshed:', err?.message || err)
       if (etat.root === root) publier({ pret: true })
@@ -201,26 +212,6 @@ export async function demanderPermission() {
   return r === 'default' ? 'prompt' : r
 }
 
-/** Android 12+ : alarme à la minute près. 'granted' | 'off' | 'unsupported'. */
-export async function etatExact() {
-  if (!android()) return 'unsupported'
-  try {
-    const choisi = localStorage.getItem(CLE_EXACT) === '1'
-    const s = await (await notifications()).LN.checkExactNotificationSetting()
-    return choisi && s.exact_alarm === 'granted' ? 'granted' : 'off'
-  } catch { return 'unsupported' }
-}
-
-/** Ouvre le réglage système « Alarmes et rappels » ; Lector ne s'en sert que si l'utilisateur l'accorde. */
-export async function demanderExact() {
-  if (!android()) return 'unsupported'
-  try { localStorage.setItem(CLE_EXACT, '1') } catch { /* stockage indisponible */ }
-  try {
-    const s = await (await notifications()).LN.changeExactNotificationSetting()
-    return s.exact_alarm === 'granted' ? 'granted' : 'off'
-  } catch { return 'off' }
-}
-
 // --- Programmation ---
 
 const minuteursWeb = new Map() // id → { minuteur, quand }
@@ -234,23 +225,15 @@ async function programmer(liste) {
   programmerWeb(liste)
 }
 
-let canalCree = false
+async function programmerAndroid(root, taches) {
+  const { LN } = await notifications()
+  await LN.programmer({ source: root, rappels: JSON.stringify(rappelsNatifs(taches)) })
+}
+
 async function programmerNatif(liste) {
   const { LN } = await notifications()
   // Jamais de demande ici : sans permission, rien n'est programmé.
   if ((await LN.checkPermissions()).display !== 'granted') return
-  if (android() && !canalCree) {
-    await LN.createChannel({
-      id: CANAL,
-      name: 'Reminders',
-      description: 'Tasks you gave a date or a time',
-      importance: 4,
-      visibility: 0, // écran verrouillé : sans le contenu
-      vibration: true,
-    })
-    canalCree = true
-  }
-  const exact = (await etatExact()) === 'granted'
   const attendus = new Map(liste.map((r) => [r.id, r]))
   const { notifications: enAttente = [] } = await LN.getPending()
   const presents = new Set(enAttente.map((n) => n.id))
@@ -265,10 +248,7 @@ async function programmerNatif(liste) {
       title: r.titre,
       body: r.note,
       schedule: { at: new Date(r.quand), allowWhileIdle: true },
-      channelId: CANAL,
-      smallIcon: 'ic_stat_lector',
       autoCancel: true,
-      isExactNotification: exact,
       extra: { chemin: r.chemin, ligne: r.ligne, brut: r.brut },
     })),
   })
@@ -311,12 +291,22 @@ function signalerOuverture(o) {
   for (const fn of ecouteursOuverture) fn(o)
 }
 
+/** Android : l'app vient d'être lancée en touchant un rappel. */
+export async function lanceParRappel() {
+  if (!android()) return false
+  try { return (await (await notifications()).LN.lancement()).rappel === true } catch { return false }
+}
+
 /** Appelle fn({ chemin, ligne, brut }) quand l'utilisateur touche un rappel. */
 export function ecouterOuverture(fn) {
   ecouteursOuverture.add(fn)
   if (natif() && !ecouteNatifPosee) {
     ecouteNatifPosee = true
-    notifications().then(({ LN }) => LN.addListener('localNotificationActionPerformed', (e) => {
+    if (android()) {
+      notifications().then(({ LN }) => LN.addListener('ouvert', (x) => {
+        signalerOuverture({ chemin: x.chemin, ligne: Number(x.ligne) || 1, brut: x.brut })
+      })).catch(() => {})
+    } else notifications().then(({ LN }) => LN.addListener('localNotificationActionPerformed', (e) => {
       const x = e?.notification?.extra || {}
       signalerOuverture({ chemin: x.chemin, ligne: Number(x.ligne) || 1, brut: x.brut })
     })).catch(() => { /* plugin absent (web) */ })

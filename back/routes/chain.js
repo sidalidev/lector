@@ -150,7 +150,13 @@ router.get('/manifest', requireChain, async (req, res) => {
       select: { docId: true, pathEnc: true, sha256: true, size: true, mtime: true, deletedAt: true, tombEnc: true },
       orderBy: { docId: 'asc' },
     })
-    return res.json({ ...etatCasier(req.chain), docs })
+    // Empreinte de la réponse : un téléphone en veille demande « a-t-il changé ? »
+    // (If-None-Match) et reçoit 304 sans corps, au lieu de tout le manifeste.
+    const corps = JSON.stringify({ ...etatCasier(req.chain), docs })
+    const etag = `"${sha256Hex(Buffer.from(corps))}"`
+    res.set('ETag', etag)
+    if (req.headers['if-none-match'] === etag) return res.status(304).end()
+    return res.type('application/json').send(corps)
   } catch (err) {
     return erreurInterne(res, 'manifest', err)
   }
@@ -170,7 +176,7 @@ router.get('/verify', requireChain, async (req, res) => {
 // GET /v1/chain/stream : flux SSE des écritures de la chaîne. Lu par fetch avec
 // les en-têtes, jamais avec la preuve dans l'URL (elle finirait dans les journaux d'accès).
 router.get('/stream', requireChain, (req, res) => {
-  if (!flux.ouvrir(req.chain.id, res, cleIp(req.ip))) {
+  if (!flux.ouvrir(req.chain.id, res, cleIp(req.ip), flux.periodePing(req.headers['x-lector-ping']))) {
     return res.status(503).json({ error: 'Too many open streams', code: 'STREAM_CAPACITY' })
   }
 })

@@ -3,6 +3,9 @@ import { randomBytes } from 'crypto';
 import { readFileSync, readdirSync } from 'fs';
 import { createHash } from 'crypto';
 
+// Relais d'essai (version de test de l'app mobile) ; jamais défini pour une version publiée.
+const RELAIS = process.env.LECTOR_RELAIS || '';
+
 const pkg = JSON.parse(readFileSync('../package.json', 'utf-8'));
 
 // Politique de sécurité du contenu, posée en tête de index.html : la même pour
@@ -28,6 +31,7 @@ const POLITIQUE = {
     // même origine dans les navigateurs récents ; écrit en clair pour les autres.
     'wss://lector.dockerbop.fr',
     'wss://lector.sidali.dev',
+    ...(RELAIS ? [RELAIS] : []),
   ],
   'frame-src': ['https://www.youtube.com', 'https://player.vimeo.com', 'https://rumble.com', 'lector-local:'],
   'object-src': ["'none'"],
@@ -70,7 +74,7 @@ function serviceWorker() {
     // Après le plugin HTML de Vite : index.html est alors dans le bundle.
     enforce: 'post',
     generateBundle(_options, bundle) {
-      const fichiers = Object.keys(bundle).filter((f) => f !== 'index.html')
+      const fichiers = Object.keys(bundle).filter((f) => f !== 'index.html' && f !== 'fond.html' && !/^assets\/fond-/.test(f))
       const publics = readdirSync('public')
       const tous = [...fichiers, ...publics].sort()
       // La version change avec le moindre fichier (noms à hash et index.html) :
@@ -109,12 +113,15 @@ export default defineConfig(({ command }) => {
     optimizeDeps: { include: ['preact', 'preact/compat', 'preact/hooks', 'preact/jsx-runtime'] },
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
+      __RELAIS__: JSON.stringify(RELAIS || 'https://lector.dockerbop.fr'),
     },
     base: './',
     html: { cspNonce: nonce },
     build: {
       outDir: 'dist',
       rollupOptions: {
+        // fond.html : passage de fond d'Android (Fond.java), jamais ouvert par le web.
+        input: { index: 'index.html', fond: 'fond.html' },
         output: {
           // Par fonction, pas par liste : une liste range aussi les dépendances
           // communes (React, aides de Vite) dans un morceau lourd, que l'entrée

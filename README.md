@@ -44,9 +44,9 @@ Tasks are plain Markdown, the same syntax as the Obsidian Tasks and Reminder plu
 
 Tap a box in any note to check it: Lector writes the change into the file, through the same path as the editor, so it syncs and handles conflicts like any other edit. **Today**, at the top of the sidebar, gathers overdue tasks, those due today and the next 7 days from all your notes. **New task** (⌘N on a computer, or the command palette) adds a line to `Inbox.md` at the root of your notes, with an optional date and time.
 
-Each device reads your notes and schedules its own local notifications: Android and iOS through the system alarm (no Google service), macOS while Lector is running, the web while the tab is open. No server knows about your reminders. On Android, notifications are asked for when you create your first reminder, and reminders are inexact (they may arrive a few minutes late, which saves battery) unless you turn on "Remind on time" in Today. Lector shows no other notification.
+Each device reads your notes and schedules its own local notifications, at the exact time: Android and iOS through the system alarm (no Google service), macOS while Lector is running, the web while the tab is open. No server knows about your reminders. Notifications are asked for when one of your notes has a reminder.
 
-Known issue: a reminder written on another device is scheduled on your phone only after Lector next opens or comes back to the foreground there. Lector has no background service, by choice, to save battery.
+On Android, a synced phone stays up to date with the app closed: a small service keeps one encrypted connection to the relay (Android shows a discreet permanent notification for it), reads changes as they arrive, schedules their reminders, keeps all your notes readable offline and sends what you wrote offline as soon as the network is back. It needs no Google push service, starts again after a restart of the phone, and never holds the keys that open your notes: they stay in the app's web view.
 
 ## How sync works
 

@@ -340,6 +340,25 @@ test.describe('API Chaîne : documents', () => {
     expect(r.headers()['access-control-allow-headers']).toBe('x-lector-chain-id,x-lector-chain-proof,x-lector-path-enc,if-match')
   })
 
+  test('manifeste inchangé : 304 sans corps ; le moindre changement redonne tout', async ({ request }) => {
+    const cles = await casierNeuf(request)
+    const un = await request.get('/v1/chain/manifest', { headers: enTetes(cles) })
+    const etag = un.headers().etag
+    expect(etag).toMatch(/^"[0-9a-f]{64}"$/)
+    const deux = await request.get('/v1/chain/manifest', { headers: enTetes(cles, { 'If-None-Match': etag }) })
+    expect(deux.status()).toBe(304)
+    expect((await deux.body()).length).toBe(0)
+    await pousser(request, cles, 'a.md', 'x')
+    const trois = await request.get('/v1/chain/manifest', { headers: enTetes(cles, { 'If-None-Match': etag }) })
+    expect(trois.status()).toBe(200)
+    expect((await trois.json()).docs).toHaveLength(1)
+  })
+
+  test('flux : rythme des pings demandé par X-Lector-Ping, borné', () => {
+    const { periodePing } = require(path.join(BACK, 'services/fluxChaine.js'))
+    expect([undefined, '', 'x', '1', '-5', '240', '9999', '1e9'].map(periodePing)).toEqual([25000, 25000, 25000, 25000, 25000, 240000, 300000, 25000])
+  })
+
   test('pierres tombales : suppression, manifeste, 410, résurrection', async ({ request }) => {
     const cles = await casierNeuf(request)
     const garde = await pousser(request, cles, 'A/garde.md', '# Garde')
@@ -1123,8 +1142,8 @@ test.describe('API Chaîne : limite anti-partage (réseaux lecteurs)', () => {
   let serveur
 
   test.beforeAll(async () => {
-    // Seuil par défaut (8) : CHAIN_READ_NETWORKS_MAX n'est pas fixé.
-    serveur = await lancerServeur('reseaux', PORT_TEST + 3, { CHAIN_RATE_LIMITS: 'on', CHAIN_READ_NETWORKS_WINDOW_MS: String(FENETRE_MS) })
+    // Seuil abaissé (40 par défaut).
+    serveur = await lancerServeur('reseaux', PORT_TEST + 3, { CHAIN_RATE_LIMITS: 'on', CHAIN_READ_NETWORKS_MAX: '8', CHAIN_READ_NETWORKS_WINDOW_MS: String(FENETRE_MS) })
   })
 
   test.afterAll(async () => {

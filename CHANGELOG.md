@@ -1,8 +1,11 @@
 # Changelog
 
-## 2.2.4 (unreleased)
+## 2.3.0 (unreleased)
 
 - On the phone and the web, all your synced notes can be read and edited offline, even after a restart and even if you never opened them on this device. The copy kept on the device stays encrypted.
+- Android, with the app closed: notes and reminders written on another device arrive within seconds, and what you wrote offline is sent when the network is back. No Google push service.
+- Android reminders ring at the exact time, follow a change of time zone, come back after a restart, and go away when you check the task on another device. A reminder that came in late because the phone was offline is shown on arrival.
+- The phone always opens on your synced notes, and tapping a reminder opens its note.
 
 ## 2.2.3 (2026-12-01)
 

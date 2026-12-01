@@ -11,7 +11,8 @@
   },
   "android": {
     "path": "mobile/android",
-    "backgroundColor": "#FBF7EF"
+    "backgroundColor": "#FBF7EF",
+    "includePlugins": []
   },
   "plugins": {
     "LocalNotifications": {
