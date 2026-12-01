@@ -823,10 +823,25 @@ function App() {
     }
   }, [newFileName, rootDirPath])
 
+  // Mise à jour prête : bandeau sur tous les écrans, l'accueil compris.
+  const bandeauMiseAJour = updateReady && !updateDismissed && (
+    <div className="update-banner">
+      <span>{t(otaRef.current?.isAppUpdate ? 'appUpdate.ready' : 'app.updateReady', { version: updateReady })}</span>
+      <button className="update-banner-btn" onClick={() => otaRef.current?.installUpdate()}>
+        <RefreshCw size={13} />
+        {otaRef.current?.isAppUpdate ? t('appUpdate.install') : t('app.restart')}
+      </button>
+      <button className="update-banner-dismiss" onClick={() => setUpdateDismissed(true)}>
+        <X size={14} />
+      </button>
+    </div>
+  );
+
   // Android aussi, sauf ceux qui avaient choisi un dossier avant la 2.3.0.
   if (showSourcePicker && (ESTWEB || (ANDROID && !localStorage.getItem(DOSSIER_LOCAL_KEY)))) {
     return (
       <div className="app">
+        {bandeauMiseAJour}
         <Suspense fallback={<div className="onboarding" aria-busy="true" />}>
           <EntreeWeb onPret={entrerWeb} />
         </Suspense>
@@ -839,6 +854,7 @@ function App() {
   if (showSourcePicker) {
     return (
       <div className="app">
+        {bandeauMiseAJour}
         <Suspense fallback={<div className="onboarding" aria-busy="true" />}>
           <OnboardingWhere
             onReady={handleVaultReady}
@@ -906,19 +922,7 @@ function App() {
         </div>
       )}
 
-      {/* Update banner: Electron + OTA mobile (bundle web) */}
-      {updateReady && !updateDismissed && (
-        <div className="update-banner">
-          <span>{t(otaRef.current?.isAppUpdate ? 'appUpdate.ready' : 'app.updateReady', { version: updateReady })}</span>
-          <button className="update-banner-btn" onClick={() => otaRef.current?.installUpdate()}>
-            <RefreshCw size={13} />
-            {otaRef.current?.isAppUpdate ? t('appUpdate.install') : t('app.restart')}
-          </button>
-          <button className="update-banner-dismiss" onClick={() => setUpdateDismissed(true)}>
-            <X size={14} />
-          </button>
-        </div>
-      )}
+      {bandeauMiseAJour}
 
       {/* Search Bar */}
       {showSearch && currentDoc && (

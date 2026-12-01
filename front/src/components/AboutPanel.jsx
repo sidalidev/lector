@@ -1,4 +1,5 @@
-import { ExternalLink } from 'lucide-react'
+import { useState } from 'react'
+import { ExternalLink, RefreshCw } from 'lucide-react'
 import FullscreenOverlay from './FullscreenOverlay'
 import AppMark from './AppMark'
 import { DOC_TECHNIQUE } from './Explication'
@@ -19,6 +20,24 @@ const LIENS = [
   { cle: 'about.site', href: 'https://sidali.dev' },
 ]
 
+const ANDROID = typeof window !== 'undefined' && window.Capacitor?.getPlatform?.() === 'android'
+
+/** Android : vérifier maintenant, installer dans la foulée. Le résultat est toujours dit. */
+function MiseAJour() {
+  const [etat, setEtat] = useState(null) // null | checking | ready | upToDate | offline | failed | busy
+  const service = () => import('../services/otaService').then((m) => m.default)
+  const verifier = async () => { setEtat('checking'); setEtat(await (await service()).checkNow()) }
+  const installer = async () => (await service()).installUpdate()
+  return (
+    <>
+      <button className="panel-btn ghost" onClick={etat === 'ready' ? installer : verifier} disabled={etat === 'checking'}>
+        <RefreshCw size={14} className={etat === 'checking' ? 'spin' : ''} /> {t(etat === 'ready' ? 'appUpdate.install' : 'appUpdate.check')}
+      </button>
+      {etat && <p className="panel-note" role="status">{t(`appUpdate.${etat === 'ready' ? 'found' : etat}`)}</p>}
+    </>
+  )
+}
+
 export default function AboutPanel({ onClose }) {
   return (
     <FullscreenOverlay onClose={onClose} className="panel-overlay">
@@ -27,6 +46,7 @@ export default function AboutPanel({ onClose }) {
           <AppMark size={72} />
           <h2>Lector</h2>
           <p className="apropos-version">{t('about.version', { version: APP_VERSION })}</p>
+          {ANDROID && <MiseAJour />}
         </div>
 
         <section className="apropos-carte">

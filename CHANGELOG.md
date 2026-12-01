@@ -2,6 +2,10 @@
 
 ## 2.3.1 (unreleased)
 
+### Android
+- The update banner shows on every screen, the first one included, and Lector checks once an hour instead of once a day.
+- Tools, About: Check for updates.
+
 ### Mac
 - The window shows the app that ships inside the signed Mac app, never code from the server: a hacked server cannot change what reads your notes or your key.
 - Deleting many notes at once (a folder emptied or moved by mistake, a faulty device) is held until you choose: Put Them Back, Delete Everywhere or Decide Later. Renaming a folder is not a deletion.

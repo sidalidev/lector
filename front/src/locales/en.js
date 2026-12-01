@@ -419,6 +419,13 @@ const en = {
   // Zone: Android update (AppUpdatePlugin)
   'appUpdate.ready': 'Update ready: Lector {version}',
   'appUpdate.install': 'Install',
+  'appUpdate.check': 'Check for updates',
+  'appUpdate.checking': 'Checking…',
+  'appUpdate.found': 'An update is ready.',
+  'appUpdate.upToDate': 'You have the latest version.',
+  'appUpdate.offline': 'GitHub cannot be reached. Try again later.',
+  'appUpdate.busy': 'An update is already downloading. Try again in a moment.',
+  'appUpdate.failed': 'The update could not be checked. Try again later.',
 
   // Co-writing (docs/collab-design.md)
   'cmd.share': 'Share and write together',

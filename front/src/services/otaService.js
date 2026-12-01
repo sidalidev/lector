@@ -21,7 +21,8 @@ function isAndroid() {
   return window.Capacitor?.getPlatform?.() === 'android';
 }
 
-const ANDROID_INTERVAL_MS = 24 * 60 * 60 * 1000;
+// À l'ouverture, au retour dans l'app et pendant qu'elle reste ouverte, au plus une fois par heure.
+const ANDROID_INTERVAL_MS = 60 * 60 * 1000;
 const ANDROID_LAST_CHECK_KEY = 'lector-app-update-last-check';
 
 function readLastCheck() {
@@ -48,7 +49,7 @@ class OTAService {
         window.electron.onUpdateReady((version) => this._notify(version));
       }
     } else if (fileSystem.isCapacitor() && isAndroid()) {
-      // Android: check at launch, then once a day (and when the app comes back after a day).
+      // Android: check at launch, then once an hour (and when the app comes back after an hour).
       this.isAppUpdate = true;
       this._checkAndroid(true);
       this._androidTimer = setInterval(() => this._checkAndroid(false), ANDROID_INTERVAL_MS);
@@ -91,6 +92,27 @@ class OTAService {
       }
     } catch {
       // offline, no release yet, or refused: silent
+    } finally {
+      this._androidChecking = false;
+    }
+  }
+
+  /** Asked by the user (About): 'ready', 'upToDate', 'offline' or 'failed'. */
+  async checkNow() {
+    if (!isAndroid()) return 'failed';
+    if (this._androidChecking) return 'busy';
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+    this._androidChecking = true;
+    try {
+      await chargerPlugins();
+      const result = await AppUpdate.checkForUpdate();
+      writeLastCheck(Date.now());
+      if (!result?.updateAvailable || !result.ready) return 'upToDate';
+      this.isAppUpdate = true;
+      this._notify(result.version);
+      return 'ready';
+    } catch (err) {
+      return err?.message === 'offline' ? 'offline' : err?.message === 'busy' ? 'busy' : 'failed';
     } finally {
       this._androidChecking = false;
     }
