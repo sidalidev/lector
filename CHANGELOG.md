@@ -2,11 +2,15 @@
 
 ## 2.3.1 (unreleased)
 
+### Everywhere
+- Mermaid diagrams are back: a ```` ```mermaid ```` block shows as a diagram, in the app's colors, light or dark. Touch it to edit the text. The diagram code loads only when a note has one, so Lector starts as fast as before; on the web it is downloaded the first time, then kept for offline use.
+
 ### Android
 - The update banner shows on every screen, the first one included, and Lector checks once an hour instead of once a day.
 - Tools, About: Check for updates.
 
 ### Mac
+- Automatic updates work again: the Mac app was missing two files it needs to download an update.
 - The window shows the app that ships inside the signed Mac app, never code from the server: a hacked server cannot change what reads your notes or your key.
 - Deleting many notes at once (a folder emptied or moved by mistake, a faulty device) is held until you choose: Put Them Back, Delete Everywhere or Decide Later. Renaming a folder is not a deletion.
 - A note deleted on another device goes to the hidden .lector-sync/trash folder, and the version a sync replaces is kept in .lector-sync/previous (the first of each day). Both are kept 90 days.

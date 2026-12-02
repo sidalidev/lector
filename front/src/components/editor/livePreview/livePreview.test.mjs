@@ -153,3 +153,14 @@ test("Cmd+B / Cmd+I entourent la sélection, et l'enlèvent si elle y est déjà
   const dedans = EditorState.create({ doc: "_x_", selection: EditorSelection.range(0, 3) });
   assert.equal(entourer(dedans, "_").state.doc.toString(), "x");
 });
+
+test("un bloc ```mermaid est repéré comme diagramme, un autre bloc de code non", async () => {
+  const { trouverBlocs } = await import("./blocs.js");
+  const doc = "# Note\n\n```mermaid\ngraph TD\n  A --> B\n```\n\n```js\nconst a = 1\n```\n";
+  const state = EditorState.create({ doc, extensions: [markdown({ base: markdownLanguage })] });
+  ensureSyntaxTree(state, state.doc.length, 1000);
+  const blocs = trouverBlocs(state);
+  assert.equal(blocs.length, 1);
+  assert.equal(blocs[0].type, "mermaid");
+  assert.equal(blocs[0].texte, "graph TD\n  A --> B");
+});

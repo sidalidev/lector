@@ -1,4 +1,4 @@
-// Blocs rendus dans l'éditeur mis en forme : les tableaux.
+// Blocs rendus dans l'éditeur mis en forme : les tableaux et les diagrammes mermaid.
 //
 // Un bloc s'affiche rendu tant que le curseur n'y est pas ; un clic dessus y
 // place le curseur et rend le Markdown éditable. Les décorations de bloc
@@ -8,6 +8,7 @@
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import { StateEffect, StateField } from '@codemirror/state'
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import { rendre, rendu } from './diagramme.js'
 
 // --- Focus de l'éditeur, connu de l'état (sans focus : tout est rendu) ---
 const effetFocus = StateEffect.define()
@@ -21,7 +22,7 @@ const champFocus = StateField.define({
 const suiviFocus = EditorView.focusChangeEffect.of((_state, focus) => effetFocus.of(focus))
 
 // --- Repérage des blocs ---
-/** Tableaux du document : [{ type, from, to, texte }]. */
+/** Tableaux et diagrammes du document : [{ type, from, to, texte }]. */
 export function trouverBlocs(state) {
   const arbre = ensureSyntaxTree(state, state.doc.length, 100) || syntaxTree(state)
   const doc = state.doc
@@ -34,8 +35,17 @@ export function trouverBlocs(state) {
         blocs.push({ type: 'table', from, to, texte: doc.sliceString(from, to) })
         return false
       }
-      // Un bloc de code reste du code : pas de tableau à chercher dedans.
-      if (n.name === 'FencedCode') return false
+      // Un bloc de code reste du code, sauf un diagramme ```mermaid.
+      if (n.name === 'FencedCode') {
+        const info = n.node.getChild('CodeInfo')
+        if (info && doc.sliceString(info.from, info.to).trim().toLowerCase() === 'mermaid') {
+          const code = n.node.getChild('CodeText')
+          const from = doc.lineAt(n.from).from
+          const to = doc.lineAt(n.to).to
+          blocs.push({ type: 'mermaid', from, to, texte: code ? doc.sliceString(code.from, code.to) : '' })
+        }
+        return false
+      }
       return undefined
     },
   })
@@ -101,6 +111,43 @@ class TableauWidget extends WidgetType {
   ignoreEvent() { return false }
 }
 
+// Diagramme : le SVG déjà rendu s'affiche tout de suite, sinon une place
+// réservée le temps que mermaid se charge (une fois) et dessine.
+class DiagrammeWidget extends WidgetType {
+  constructor(texte) { super(); this.texte = texte }
+  eq(autre) { return autre.texte === this.texte }
+  get estimatedHeight() { return 220 }
+  toDOM(view) {
+    const el = document.createElement('div')
+    el.className = 'cm-lp-bloc cm-lp-diagramme'
+    const montrer = (r) => {
+      el.replaceChildren()
+      if (r.svg) {
+        el.innerHTML = r.svg
+        return
+      }
+      const pre = document.createElement('pre')
+      pre.textContent = this.texte
+      const note = document.createElement('div')
+      note.className = 'cm-lp-diagramme-note'
+      note.textContent = r.erreur === 'hors-ligne'
+        ? 'The diagram shows once you are back online.'
+        : `This diagram has an error: ${r.erreur}`
+      el.append(note, pre)
+    }
+    const deja = rendu(this.texte)
+    if (deja) { montrer(deja); return el }
+    el.classList.add('cm-lp-diagramme-attente')
+    rendre(this.texte).then((r) => {
+      el.classList.remove('cm-lp-diagramme-attente')
+      montrer(r)
+      view.requestMeasure()
+    })
+    return el
+  }
+  ignoreEvent() { return false }
+}
+
 // --- Champ des décorations de bloc ---
 function decorer(state, blocs) {
   const focus = state.field(champFocus)
@@ -108,7 +155,8 @@ function decorer(state, blocs) {
   for (const b of blocs) {
     const touche = focus && state.selection.ranges.some((r) => r.from <= b.to && r.to >= b.from)
     if (touche) continue
-    deco.push(Decoration.replace({ widget: new TableauWidget(b.texte), block: true }).range(b.from, b.to))
+    const widget = b.type === 'mermaid' ? new DiagrammeWidget(b.texte) : new TableauWidget(b.texte)
+    deco.push(Decoration.replace({ widget, block: true }).range(b.from, b.to))
   }
   return Decoration.set(deco)
 }

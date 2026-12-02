@@ -52,7 +52,7 @@ La note s'ouvre directement dans l'éditeur, façon Bear : le Markdown est mis e
 
 - HTML brut : jamais interprété, ni script, ni iframe, ni style (`docs/SECURITE.md`)
 - Formules LaTeX `$...$` et `$$...$$` (rendu des maths retiré en 2.2)
-- Blocs ` ```mermaid ` (diagrammes retirés en 2.2)
+- Blocs ` ```mermaid ` rendus en diagrammes (retirés en 2.2, revenus en 2.3.1, chargés à la demande)
 - Notes de bas de page, wikilinks `[[fichier]]`, inclusions et encadrés Obsidian, en-tête YAML
 - Vidéos : un lien YouTube, Vimeo ou Rumble reste un lien
 

@@ -15,7 +15,7 @@ Lector became a light Markdown editor and viewer. Every feature not about editin
 | **Reading ruler, auto-scroll, highlights panel, tags, mind map and note graph** | Extra views around a note. The rendered Markdown and the table of contents stay. |
 | **Math rendering** (KaTeX, with remark-math and rehype-katex, their fonts and styles) | A library, fonts and styles to load for a use most notes never have. `$...$` and `$$...$$` now stay plain text. |
 | **EPUB export, window opacity slider** (desktop), **`.srt` subtitle display**, the duplicate reading progress bar | Little used, and each one more code to load and maintain. |
-| **Mermaid diagrams** | The heaviest library left (mermaid and d3), for a use most notes never have. A ```` ```mermaid ```` block now shows as plain code. |
+| ~~Mermaid diagrams~~ | Back in 2.3.1, loaded only when a note has a diagram (never at start, never precached on the web). |
 | **PDF export** of a note or a folder (print) | A print window built from a second Markdown renderer. The Markdown files are the export. |
 | **Vim-style navigation keys** (j, k, h, l, g, G) | They scrolled the old reading view, which no longer exists: notes open straight in the editor. |
 | **Hosted training mode** (`?hosted=`, `/formation/`) | Read-only documents served for a training session, not part of the editor. |

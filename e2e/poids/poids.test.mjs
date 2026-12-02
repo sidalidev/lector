@@ -1,6 +1,7 @@
 // Budget de poids de l'app web : échoue si le premier affichage de /app/
-// télécharge plus de JS que prévu, ou si mermaid, d3 ou KaTeX reviennent :
-// ils sont retirés de l'app. Mesuré sur front/dist (npm run build d'abord),
+// télécharge plus de JS que prévu, ou si mermaid, d3 ou KaTeX (diagrammes)
+// arrivent au démarrage ou dans le précache du service worker : ils ne se
+// chargent qu'à la première note qui contient un diagramme. Mesuré sur front/dist (npm run build d'abord),
 // dans Chrome sans fenêtre, comme servi par nginx en prod.
 // Lancer : npm run test:poids
 import { test, before, after } from 'node:test'
@@ -43,16 +44,19 @@ test(`/app/ : moins de ${BUDGET_APP} Ko de JS au premier affichage, sans mermaid
   }
 })
 
-// Une note ouverte demande une clé et le serveur : on vérifie plutôt tout le
-// code construit (aucun morceau, même chargé plus tard, ne les contient), et
-// la page /d/, qui charge l'éditeur.
-test("front/dist : aucun fichier JS ne contient mermaid, KaTeX ni d3", async () => {
-  const dossier = join(dirname(fileURLToPath(import.meta.url)), '../../front/dist/assets')
-  const js = (await readdir(dossier)).filter((f) => f.endsWith('.js'))
-  assert.ok(js.length > 0, 'front/dist vide : npm run build d\'abord')
-  for (const f of js) {
-    const texte = await readFile(join(dossier, f), 'utf8')
-    for (const [nom, signe] of Object.entries(INTERDITS)) assert.doesNotMatch(texte, signe, `${nom} dans ${f}`)
+// Une note ouverte demande une clé et le serveur : on vérifie plutôt ce que
+// le service worker précharge à l'installation (aucun de ces fichiers ne doit
+// les contenir), et la page /d/, qui charge l'éditeur.
+test("sw.js : le précache ne contient ni mermaid, ni KaTeX, ni d3", async () => {
+  const dist = join(dirname(fileURLToPath(import.meta.url)), '../../front/dist')
+  const sw = await readFile(join(dist, 'sw.js'), 'utf8')
+  const fichiers = JSON.parse(sw.match(/const FICHIERS = (\[.*?\]);/)[1]).filter((f) => f.endsWith('.js'))
+  assert.ok(fichiers.length > 0, 'front/dist vide : npm run build d\'abord')
+  const tous = (await readdir(join(dist, 'assets'))).filter((f) => f.endsWith('.js'))
+  assert.ok(tous.some((f) => /^mermaid/.test(f)), 'mermaid absent du build : les diagrammes ne s\'afficheraient plus')
+  for (const f of fichiers) {
+    const texte = await readFile(join(dist, f), 'utf8')
+    for (const [nom, signe] of Object.entries(INTERDITS)) assert.doesNotMatch(texte, signe, `${nom} préchargé dans ${f}`)
   }
 })
 

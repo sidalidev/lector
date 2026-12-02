@@ -293,3 +293,39 @@
   border-right-width: 1px;
   border-radius: 2px;
 }
+
+/* Diagrammes mermaid : centrés, jamais plus larges que la note. */
+.cm-editor.cm-lp .cm-lp-diagramme {
+  margin: 8px 0;
+  overflow-x: auto;
+  text-align: center;
+  cursor: text;
+}
+
+.cm-editor.cm-lp .cm-lp-diagramme svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.cm-editor.cm-lp .cm-lp-diagramme-attente {
+  min-height: 160px;
+  border-radius: 12px;
+  background: rgba(127, 127, 127, 0.06);
+}
+
+.cm-editor.cm-lp .cm-lp-diagramme pre {
+  text-align: left;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(127, 127, 127, 0.08);
+  font-size: 0.85em;
+  white-space: pre-wrap;
+}
+
+.cm-editor.cm-lp .cm-lp-diagramme-note {
+  text-align: left;
+  font-size: 0.85em;
+  opacity: 0.75;
+  margin-bottom: 6px;
+}

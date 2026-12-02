@@ -74,7 +74,30 @@ function serviceWorker() {
     // Après le plugin HTML de Vite : index.html est alors dans le bundle.
     enforce: 'post',
     generateBundle(_options, bundle) {
-      const fichiers = Object.keys(bundle).filter((f) => f !== 'index.html' && f !== 'fond.html' && !/^assets\/fond-/.test(f))
+      // Mermaid et ce qu'il est seul à charger (d3, dagre, katex…) : jamais
+      // préchargés, pris sur le réseau à la première note qui a un diagramme,
+      // puis gardés en cache. L'installation de l'app web n'en paie rien.
+      const diagrammes = new Set(Object.values(bundle)
+        .filter((c) => c.type === 'chunk' && c.moduleIds?.some((m) => m.includes('/node_modules/mermaid/')))
+        .map((c) => c.fileName));
+      const importeurs = new Map();
+      for (const c of Object.values(bundle)) {
+        if (c.type !== 'chunk') continue;
+        for (const f of [...c.imports, ...c.dynamicImports]) {
+          if (!importeurs.has(f)) importeurs.set(f, new Set());
+          importeurs.get(f).add(c.fileName);
+        }
+      }
+      for (let ajout = true; ajout; ) {
+        ajout = false;
+        for (const [f, de] of importeurs) {
+          if (!diagrammes.has(f) && bundle[f]?.type === 'chunk' && !bundle[f].isEntry && [...de].every((x) => diagrammes.has(x))) {
+            diagrammes.add(f);
+            ajout = true;
+          }
+        }
+      }
+      const fichiers = Object.keys(bundle).filter((f) => f !== 'index.html' && f !== 'fond.html' && !/^assets\/fond-/.test(f) && !diagrammes.has(f))
       const publics = readdirSync('public')
       const tous = [...fichiers, ...publics].sort()
       // La version change avec le moindre fichier (noms à hash et index.html) :

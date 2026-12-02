@@ -85,6 +85,8 @@
       "node_modules/lazy-val/**/*",
       "node_modules/lodash.escaperegexp/**/*",
       "node_modules/lodash.isequal/**/*",
+      "node_modules/universalify/**/*",
+      "node_modules/jsonfile/**/*",
       "node_modules/sax/**/*",
       "node_modules/tiny-typed-emitter/**/*"
     ],
@@ -111,6 +113,7 @@
     "chokidar": "^5.0.0",
     "electron-updater": "^6.7.3",
     "lucide-react": "^0.562.0",
+    "mermaid": "^11.17.2",
     "preact": "10.29.8",
     "y-codemirror.next": "^0.3.6",
     "y-protocols": "^1.0.7",
