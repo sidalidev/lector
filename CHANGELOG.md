@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.3.1 (unreleased)
+## 2.3.1 (2026-12-03)
 
 ### Everywhere
 - Mermaid diagrams are back: a ```` ```mermaid ```` block shows as a diagram, in the app's colors, light or dark. Touch it to edit the text. The diagram code loads only when a note has one, so Lector starts as fast as before; on the web it is downloaded the first time, then kept for offline use.
