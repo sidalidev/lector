@@ -64,8 +64,13 @@ const apercu = ViewPlugin.fromClass(class {
       if (caseTache) {
         e.preventDefault()
         if (view.state.readOnly) return true
+        const cochee = !caseTache.classList.contains('cm-lp-case-cochee')
         const spec = basculerCase(view.state, view.posAtDOM(caseTache))
-        if (spec) view.dispatch(spec)
+        if (spec) {
+          view.dispatch(spec)
+          // L'hôte donne le retour (son, haptique) : la case vient d'être cochée ou décochée.
+          view.dom.dispatchEvent(new CustomEvent('lector-case', { bubbles: true, detail: { cochee } }))
+        }
         return true
       }
       // Bloc rendu (tableau, diagramme) ou image : le clic y place le curseur,

@@ -417,6 +417,10 @@ const en = {
   'cmd.newTaskDesc': 'Add a task to Inbox.md, with an optional reminder',
 
   // Zone: Android update (AppUpdatePlugin)
+  'cmd.ruler': 'Reading ruler',
+  'cmd.rulerDesc': 'A clear band follows the line you read, the rest fades',
+  'cmd.sounds': 'Sounds',
+  'cmd.soundsDesc': 'Soft sounds when you check a task or start a note',
   'appUpdate.ready': 'Update ready: Lector {version}',
   'appUpdate.install': 'Install',
   'appUpdate.check': 'Check for updates',

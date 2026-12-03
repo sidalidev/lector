@@ -276,7 +276,8 @@ class FileSystemService {
         return chaine.construireArbre(await vault.lister());
       } catch (err) {
         if (!(await chaine.traiterErreurChaine(err))) console.error('listDirectoryFiles cloud error:', err);
-        return [];
+        // null : liste inconnue (réseau, relais), pas « aucune note ».
+        return null;
       }
     }
     if (this.isElectron()) {

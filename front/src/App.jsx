@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore, lazy, Suspense } from 'react';
 import {
   Folder, Sliders, List, X,
-  RefreshCw, Info, Share2, History, Plus, Search, Cloud, FolderInput
-} from 'lucide-react';
+  RefreshCw, Info, Share2, History, Plus, Search, Cloud, FolderInput, Ruler, Volume2, VolumeX } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import RightSidebar from './components/FloatingTOC';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -14,6 +13,7 @@ import { cheminDans } from './utils/chemins'
 import * as rappels from './services/rappels'
 import { vueAujourdhui } from './services/taches/taches.js'
 import { haptique } from './services/haptique'
+import { sonsActifs, reglerSons, prechargerSons } from './services/sons'
 import { messageChaine } from './utils/messagesErreur'
 import { allerALigne, ecrireALaFin, remplacerTexte } from './services/editeurCourant'
 import { prechargerEditeur } from './services/prechargement'
@@ -26,6 +26,7 @@ const APP_VERSION = __APP_VERSION__ || '0.0.0'
 // choisie, la vue et l'éditeur partent ensemble dès que le dossier des notes
 // est connu (services/prechargement.js) : l'app et l'arbre passent d'abord.
 const DocumentView = lazy(() => import('./components/DocumentView'));
+const ReadingRuler = lazy(() => import('./components/ReadingRuler'));
 
 // Chargés uniquement quand utilisés
 const SearchBar = lazy(() => import('./components/SearchBar'));
@@ -99,6 +100,8 @@ function App() {
   const [sidebarWidth, setSidebarWidth] = useState(() => storage.get('sidebarWidth', 220));
   const [rightSidebarWidth, setRightSidebarWidth] = useState(() => storage.get('rightSidebarWidth', 200));
   const [showRightSidebar, setShowRightSidebar] = useState(() => storage.get('showRightSidebar', true));
+  const [showRuler, setShowRuler] = useState(() => storage.get('showRuler', false));
+  const [sons, setSons] = useState(() => sonsActifs());
   const [docInfo, setDocInfo] = useState({ headers: [] });
   const sidebarResizing = useRef(false);
   const rightSidebarResizing = useRef(false);
@@ -188,13 +191,34 @@ function App() {
   // Save all preferences in a single debounced effect
   useEffect(() => {
     const t = setTimeout(() => {
-      const prefs = { showSidebar, sidebarWidth, rightSidebarWidth, showRightSidebar };
+      const prefs = { showSidebar, sidebarWidth, rightSidebarWidth, showRightSidebar, showRuler };
       for (const [k, v] of Object.entries(prefs)) {
         storage.set(k, v);
       }
     }, 300);
     return () => clearTimeout(t);
-  }, [showSidebar, sidebarWidth, rightSidebarWidth, showRightSidebar]);
+  }, [showSidebar, sidebarWidth, rightSidebarWidth, showRightSidebar, showRuler]);
+
+  // Sons : préchargés au premier geste ; une case cochée dans une note donne
+  // le même retour (son, haptique) qu'une tâche cochée dans Today.
+  useEffect(() => {
+    const premier = () => prechargerSons();
+    const surCase = (e) => haptique(e.detail?.cochee ? 'confirm' : 'tick');
+    const surReglages = () => setSons(sonsActifs());
+    window.addEventListener('pointerdown', premier, { once: true, passive: true });
+    window.addEventListener('lector-case', surCase);
+    window.addEventListener('lector-reglages', surReglages);
+    return () => {
+      window.removeEventListener('pointerdown', premier);
+      window.removeEventListener('lector-case', surCase);
+      window.removeEventListener('lector-reglages', surReglages);
+    };
+  }, []);
+  const basculerSons = useCallback(() => {
+    const actifs = !sonsActifs();
+    reglerSons(actifs);
+    if (actifs) haptique('confirm');
+  }, []);
 
   // Add to history when opening new doc
   const addToHistory = useCallback((doc) => {
@@ -744,6 +768,7 @@ function App() {
     if (rootDirPathRef.current !== 'cloud://') { handleNewFile(); return; }
     if (creationRef.current) return;
     creationRef.current = true;
+    haptique('confirm', 'note');
     setMobilePopover(null);
     setShowToday(false);
     try {
@@ -811,6 +836,7 @@ function App() {
         if (result?.uri || result?.success) uri = result.uri
       }
       if (uri) {
+        haptique('confirm', 'note')
         await fileSystem.openFileByPath(uri)
         // Refresh la sidebar + curseur dans la nouvelle note
         setSidebarRefreshKey(k => k + 1)
@@ -1034,6 +1060,9 @@ function App() {
           ) : (
             <div className="empty-content"><p style={{ color: 'var(--text-muted)', textAlign: 'center', marginTop: 80 }}>{t('source.subtitle')}</p></div>
           )}
+          {showRuler && currentDoc && !showToday && (
+            <Suspense fallback={null}><ReadingRuler /></Suspense>
+          )}
 
         </div>
 
@@ -1109,6 +1138,8 @@ function App() {
                 case 'import': handleImport(); break;
                 case 'new-task': handleNewTask(); break;
                 case 'today': openToday(); break;
+                case 'ruler': setShowRuler(prev => !prev); break;
+                case 'sounds': basculerSons(); break;
               }
             }}
           />
@@ -1266,6 +1297,14 @@ function App() {
                         <span className="tool-label">{t('cmd.cloud')}</span>
                       </button>
                     )}
+                    <button className={`mobile-tool-btn ${showRuler ? 'active' : ''}`} aria-pressed={showRuler} onClick={() => { setShowRuler(prev => !prev); closeMobilePopover(); }}>
+                      <span className="tool-icon"><Ruler size={20} /></span>
+                      <span className="tool-label">{t('cmd.ruler')}</span>
+                    </button>
+                    <button className={`mobile-tool-btn ${sons ? 'active' : ''}`} aria-pressed={sons} onClick={basculerSons}>
+                      <span className="tool-icon">{sons ? <Volume2 size={20} /> : <VolumeX size={20} />}</span>
+                      <span className="tool-label">{t('cmd.sounds')}</span>
+                    </button>
                     <Tooltip text={t('cmd.aboutDesc')} position="bottom">
                       <button
                         className="mobile-tool-btn"

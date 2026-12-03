@@ -1,0 +1,38 @@
+/* Règle de lecture : voile au-dessus et au-dessous, bande claire de deux lignes. */
+.regle-lecture {
+  --regle-y: 40%;
+  --regle-h: 3.4em;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  overflow: hidden;
+  font-size: var(--editor-font-size, 17px);
+}
+
+.regle-voile {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgba(var(--bg-rgb), 0.62);
+}
+
+.regle-voile-haut {
+  top: 0;
+  height: calc(var(--regle-y) - var(--regle-h) / 2);
+}
+
+.regle-voile-bas {
+  top: calc(var(--regle-y) + var(--regle-h) / 2);
+  bottom: 0;
+}
+
+.regle-bande {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--regle-y) - var(--regle-h) / 2);
+  height: var(--regle-h);
+  border-top: 1.5px solid rgba(var(--accent-rgb), 0.35);
+  border-bottom: 1.5px solid rgba(var(--accent-rgb), 0.35);
+}

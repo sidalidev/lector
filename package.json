@@ -1,6 +1,6 @@
 {
   "name": "lector",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "Markdown editor: plain notes, beautifully rendered, edited in real time, synced end to end encrypted",
   "license": "MIT",
   "main": "front/desktop/main.js",

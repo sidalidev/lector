@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Search, Sidebar, PanelRight, FilePlus, FolderInput, Cloud, Info, CalendarCheck, ListPlus, Share2, History
+  Search, Sidebar, PanelRight, FilePlus, FolderInput, Cloud, Info, CalendarCheck, ListPlus, Share2, History, Ruler, Volume2
 } from 'lucide-react';
 import normalizeSearch from '../utils/normalizeSearch';
 import { t } from '../services/i18n'
@@ -26,6 +26,8 @@ function CommandPalette({ onClose, onCommand }) {
       ] : []),
       { id: 'search', label: t('cmd.search'), description: t('cmd.searchDesc'), icon: Search, keywords: 'search chercher find' },
       { id: 'sidebar', label: t('cmd.sidebar'), description: t('cmd.sidebarDesc'), icon: Sidebar, keywords: 'sidebar barre laterale panel' },
+      { id: 'ruler', label: t('cmd.ruler'), description: t('cmd.rulerDesc'), icon: Ruler, keywords: 'reading ruler focus line guide lecture regle' },
+      { id: 'sounds', label: t('cmd.sounds'), description: t('cmd.soundsDesc'), icon: Volume2, keywords: 'sounds sound audio mute quiet calm sons silence' },
       { id: 'right-sidebar', label: t('cmd.rightSidebar'), description: t('cmd.rightSidebarDesc'), icon: PanelRight, keywords: 'right sidebar toc table matieres panneau droit' },
       { id: 'new-file', label: t('cmd.newFile'), description: t('cmd.newFileDesc'), icon: FilePlus, keywords: 'new file nouveau fichier creer create note' },
       ...(!fileSystem.isElectron() ? [{ id: 'import', label: t('cmd.import'), description: t('cmd.importDesc'), icon: FolderInput, keywords: 'import folder markdown obsidian bear vault importer dossier' }] : []),

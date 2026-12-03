@@ -14,3 +14,7 @@ Each OFL licence sits next to its font files.
 ## Icons
 
 The app icon (open book, honey stroke on fir ink) is drawn for Lector on a 24 grid, stroke 2.1, round caps and joins. Interface icons come from Lucide (ISC licence, npm package `lucide-react`).
+
+## Sounds
+
+`front/src/assets/sons/` (coche, decoche, note): generated sound effects, trimmed, faded and normalised around -18 LUFS with ffmpeg (mono MP3, 64 kbit/s, 1 to 3 KB each).

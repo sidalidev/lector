@@ -178,7 +178,8 @@ function contientMarkdown(arbre) {
 export async function bienvenue(rootDirPath) {
   try {
     const arbre = await fileSystem.listDirectoryFiles(rootDirPath)
-    if (contientMarkdown(arbre)) return null
+    // Liste illisible (réseau) : on ne sait pas si le vault est vide, on n'écrit rien.
+    if (arbre === null || contientMarkdown(arbre)) return null
     const nom = `${t('welcome.fileName')}.md`
     // Vault de la chaîne (navigateur) : écrire le document, c'est le créer.
     if (rootDirPath === 'cloud://') {
@@ -203,7 +204,10 @@ export async function bienvenue(rootDirPath) {
 export async function copierVersChaine(source) {
   const aplatir = (arbre, prefixe = '') => (arbre || []).flatMap((e) =>
     e.isDirectory ? aplatir(e.children, `${prefixe}${e.name}/`) : [{ ...e, rel: `${prefixe}${e.name}` }])
-  const dejaLa = new Set(aplatir(await fileSystem.listDirectoryFiles('cloud://')).map((e) => e.rel))
+  const casier = await fileSystem.listDirectoryFiles('cloud://')
+  // Sans la liste des notes déjà là, on importerait des doublons.
+  if (casier === null) throw new Error('offline')
+  const dejaLa = new Set(aplatir(casier).map((e) => e.rel))
   const fichiers = aplatir(await fileSystem.listDirectoryFiles(source)).filter((e) => estMarkdown(e.name))
   let copies = 0
   let echecs = 0

@@ -371,6 +371,8 @@ async function lireInbox(root) {
   }
   // Navigateur, Android (SAF), iCloud : l'adresse d'un fichier vient de la liste du dossier.
   const liste = await fileSystem.listDirectoryFiles(root)
+  // Liste illisible (réseau) : ne pas créer une seconde boîte de réception.
+  if (liste === null) throw new Error('offline')
   const trouve = (liste || []).find((n) => !n.isDirectory && n.name === NOM_INBOX)
   if (!trouve) return { chemin: null, avant: null }
   const avant = await lireNote(trouve.path)

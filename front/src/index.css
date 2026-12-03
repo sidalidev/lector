@@ -100,6 +100,11 @@
   --surface: #FFFDF8;
   --surface-rgb: 255, 253, 248;
   --ink-rgb: 46, 29, 20;
+  /* Ressorts (amortis, calculés : tools/ pas de lib) : rebond léger, et doux sans rebond. */
+  --ressort: linear(0, 0.041, 0.139, 0.267, 0.405, 0.54, 0.662, 0.767, 0.854, 0.921, 0.971, 1.006, 1.029, 1.042, 1.047, 1.047, 1.043, 1.038, 1.032, 1.025, 1.019, 1.013, 1.009, 1.005, 1.002, 1, 0.999, 0.998, 0.998, 0.998, 1);
+  --ressort-duree: 520ms;
+  --ressort-doux: linear(0, 0.051, 0.159, 0.287, 0.413, 0.527, 0.626, 0.708, 0.774, 0.827, 0.869, 0.901, 0.926, 0.945, 0.959, 0.97, 0.978, 0.984, 0.988, 0.991, 0.994, 0.995, 0.997, 0.998, 1);
+  --ressort-doux-duree: 480ms;
   --bg-rgb: 251, 247, 239;
   --shadow-rgb: 46, 29, 20;
   --info-rgb: 46, 127, 161;
@@ -390,4 +395,14 @@ pre code {
 @keyframes scaleIn {
   from { opacity: 0; transform: scale(0.95); }
   to { opacity: 1; transform: scale(1); }
+}
+
+
+/* Mouvement réduit : pas de ressort, changements immédiats. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
 }

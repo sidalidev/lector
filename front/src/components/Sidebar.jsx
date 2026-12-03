@@ -73,6 +73,9 @@ const FileTreeItem = memo(function FileTreeItem({ item, depth, isExpanded, isAct
 
 function Sidebar({ dirPath, rootDirPath, currentFilePath, focusFolderPath, onFocusFolderHandled, onFileSelected, onReturnHome, onNewFile, refreshKey = 0, hidden = false, onOpenToday, onNewTask, todayActive = false, todayCount = 0 }) {
   const [files, setFiles] = useState([]);
+  // Faux tant que la première liste n'est pas arrivée : on n'annonce pas
+  // « aucune note » pendant qu'elles se chargent encore.
+  const [charge, setCharge] = useState(false);
   const [expandedFolders, setExpandedFolders] = useState({});
   const [contextMenu, setContextMenu] = useState(null);
   const [highlightedPath, setHighlightedPath] = useState(null);
@@ -82,18 +85,29 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, focusFolderPath, onFoc
   // Load files from root directory (stays anchored, never changes)
   const treeDirPath = rootDirPath || dirPath;
   const prevTreeHash = useRef('');
+  const relanceRef = useRef(null);
+  const loadFilesRef = useRef(null);
+  useEffect(() => () => clearTimeout(relanceRef.current), []);
   const loadFiles = useCallback(async () => {
     if (treeDirPath) {
       const tree = await fileSystem.listDirectoryFiles(treeDirPath);
+      // Liste pas encore lisible (hors ligne, relais) : on garde ce qu'on a et on réessaie.
+      if (tree === null) {
+        clearTimeout(relanceRef.current);
+        relanceRef.current = setTimeout(() => loadFilesRef.current?.(), 3000);
+        return;
+      }
       // Éviter les re-renders si l'arbre n'a pas changé
       const hash = JSON.stringify(tree);
       if (hash !== prevTreeHash.current) {
         prevTreeHash.current = hash;
         setFiles(tree);
       }
+      setCharge(true);
     }
   }, [treeDirPath]);
 
+  loadFilesRef.current = loadFiles;
   useEffect(() => {
     loadFiles();
   }, [loadFiles, refreshKey]);
@@ -331,7 +345,9 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, focusFolderPath, onFoc
       </div>
 
       <nav className="sidebar-nav file-explorer">
-        {files.length === 0 ? (
+        {files.length === 0 && !charge ? (
+          <div className="empty-files-attente" aria-busy="true" />
+        ) : files.length === 0 ? (
           <div className="empty-files">
             <Folder size={32} className="empty-icon" />
             <p>{t('sidebar.noFiles')}</p>
