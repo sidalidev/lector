@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.4.0 (unreleased)
+## 2.4.0 (2026-12-04)
 
 - Sounds: a soft tick when you check a task, a lower one when you uncheck it, a light pop for a new note, each under a quarter of a second. On Android they play only when the phone rings (never on vibrate or silent). Tools, Sounds turns them off.
 - Reading ruler is back (Tools, or the command palette): a clear band follows the line you read and the rest fades. On a computer it follows the pointer on a spring; on the phone it stays two fifths down the screen and the text scrolls under it.
