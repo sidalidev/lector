@@ -258,6 +258,23 @@ export function rappelsNatifs(taches, maintenant = Date.now(), max = 400) {
   })
 }
 
+/**
+ * Tâches du widget Android (TachesWidget.java) : ouvertes, en retard ou dans
+ * les 14 jours. Le widget classe lui-même par jour, pour rester juste après
+ * minuit sans relire les notes. [{ titre, note, chemin, ligne, brut, jour, heure }]
+ */
+export function tachesWidget(taches, maintenant = Date.now(), max = 60) {
+  const limite = ajouterJours(jourLocal(maintenant), 14)
+  return taches
+    .filter((t) => !t.fait && t.jour && t.jour <= limite)
+    .sort((a, b) => (a.jour < b.jour ? -1 : a.jour > b.jour ? 1 : 0)
+      || ((a.rappel ?? 0) - (b.rappel ?? 0))
+      || (a.chemin < b.chemin ? -1 : a.chemin > b.chemin ? 1 : 0)
+      || (a.ligne - b.ligne))
+    .slice(0, max)
+    .map((t) => ({ titre: t.texte, note: nomDeNote(t.chemin), chemin: t.chemin, ligne: t.ligne, brut: t.brut, jour: t.jour, heure: t.heure }))
+}
+
 /** Nom affiché d'une note : dernier segment du chemin, sans .md. */
 export function nomDeNote(chemin) {
   let c = String(chemin || '')

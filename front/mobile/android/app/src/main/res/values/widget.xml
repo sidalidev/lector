@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tasks widget: the app's page, morocco red for what is late. -->
+<resources>
+    <color name="widget_fond">#FFFDF8</color>
+    <color name="widget_texte">#2E1D14</color>
+    <color name="widget_doux">#705C4D</color>
+    <color name="widget_accent">#6E2A22</color>
+    <color name="widget_sur_accent">#FBF7EF</color>
+    <string name="widget_nom">Tasks</string>
+    <string name="widget_description">Overdue, today and the next 7 days, from your notes</string>
+    <string name="widget_ajouter">New task</string>
+    <string name="widget_vide">Nothing due this week</string>
+    <string name="widget_retard">Overdue</string>
+    <string name="widget_aujourdhui">Today</string>
+    <string name="widget_suite">Next 7 days</string>
+</resources>

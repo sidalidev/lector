@@ -17,7 +17,7 @@ function CommandPalette({ onClose, onCommand }) {
 
   const commands = useMemo(() => {
     const all = [
-      { id: 'today', label: t('cmd.today'), description: t('cmd.todayDesc'), icon: CalendarCheck, keywords: 'today tasks todo due overdue reminders week agenda' },
+      { id: 'today', label: t('cmd.today'), description: t('cmd.todayDesc'), icon: CalendarCheck, keywords: 'tasks today todo due overdue reminders week agenda' },
       { id: 'new-task', label: t('cmd.newTask'), description: t('cmd.newTaskDesc'), icon: ListPlus, keywords: 'new task todo reminder inbox add rappel tache', shortcut: fileSystem.isElectron() ? '⌘N' : null },
       // Partage en temps réel : navigateur seulement pour l'instant (docs/collab-design.md § 9).
       ...(!isCapacitor && !fileSystem.isElectron() ? [

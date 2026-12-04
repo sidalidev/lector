@@ -98,6 +98,7 @@ final class Rappels {
         for (Iterator<String> it = montres.keys(); it.hasNext(); ) nm.cancel(CANAL, Integer.parseInt(it.next()));
         prefs(c).edit().clear().commit();
         armer(c, 0);
+        TachesWidget.vider(c);
     }
 
     /** Shows what is due and sets the alarm for the next one. */

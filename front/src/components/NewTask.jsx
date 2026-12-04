@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { etatPermission, demanderPermission } from '../services/rappels'
 import { t } from '../services/i18n'
 import './TodayView.css'
@@ -15,7 +15,20 @@ export default function NewTask({ onClose, onAdd }) {
   const [permission, setPermission] = useState(null)
   const [envoi, setEnvoi] = useState(false)
 
+  const champ = useRef(null)
+
   useEffect(() => { etatPermission().then(setPermission) }, [])
+
+  // Ouvert depuis le widget, l'app revient au premier plan juste après : le
+  // focus pris avant que la fenêtre soit active ne montre pas le clavier.
+  useEffect(() => {
+    const focus = () => champ.current?.focus()
+    focus()
+    if (document.hasFocus()) return
+    window.addEventListener('focus', focus, { once: true })
+    const minuteur = setTimeout(focus, 400)
+    return () => { window.removeEventListener('focus', focus); clearTimeout(minuteur) }
+  }, [])
 
   const valider = async () => {
     if (!texte.trim() || envoi) return
@@ -45,6 +58,7 @@ export default function NewTask({ onClose, onAdd }) {
           onChange={(e) => setTexte(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') valider() }}
           placeholder={t('tasks.placeholder')}
+          ref={champ}
           autoFocus
           enterKeyHint="done"
         />

@@ -701,6 +701,17 @@ function App() {
     if (rootDirPathRef.current) rappels.actualiser(rootDirPathRef.current);
   }, []);
 
+  // Widget Tasks d'Android : « + » ouvre New task, le titre ouvre la vue Tasks.
+  // Au lancement à froid, l'action attend que le dossier des notes soit prêt.
+  const [actionWidget, setActionWidget] = useState(null);
+  useEffect(() => rappels.ecouterWidget((a) => setActionWidget({ a })), []);
+  useEffect(() => {
+    if (!actionWidget || !rootDirPath) return;
+    setActionWidget(null);
+    if (actionWidget.a === 'nouvelle') handleNewTask();
+    else if (actionWidget.a === 'taches') openToday();
+  }, [actionWidget, rootDirPath, handleNewTask, openToday]);
+
   // Écran 1 : le dossier des notes est prêt (créé, rouvert ou choisi).
   const handleVaultReady = useCallback(async ({ rootDirPath: dossier, sourceType }, { rejoindre = false } = {}) => {
     sourceChoisie.current = true;

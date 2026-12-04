@@ -5,6 +5,8 @@
 - Sounds: a soft tick when you check a task, a lower one when you uncheck it, a light pop for a new note, each under a quarter of a second. On Android they play only when the phone rings (never on vibrate or silent). Tools, Sounds turns them off.
 - Reading ruler is back (Tools, or the command palette): a clear band follows the line you read and the rest fades. On a computer it follows the pointer on a spring; on the phone it stays two fifths down the screen and the text scrolls under it.
 - Spring animations: buttons press down at once and come back on a spring, panels open with a light bounce. "Reduce motion" in the system turns them off.
+- Tasks is the new name of Today: overdue, today and the next 7 days, from every note.
+- Android: a Tasks widget for the home screen. It shows what is overdue, due today and in the next 7 days, in the app's colors, light or dark. Touch a task to open its note at that line, + to add one, the title to open Tasks. It reads only the list the app already keeps for reminders: no network, nothing new leaves the phone.
 - The file list no longer says "No .md files" while your notes are still loading, or when the network failed: it waits and tries again.
 
 ## 2.3.1 (2026-12-03)

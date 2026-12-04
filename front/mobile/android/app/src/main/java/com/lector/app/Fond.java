@@ -133,7 +133,11 @@ final class Fond {
                     // Reminders of another vault (a local folder is open) are left alone.
                     String source = Rappels.source(c);
                     JSONArray l = r.optJSONArray("rappels");
-                    if (l != null && Coffre.actif(c) && (source == null || source.equals("cloud://"))) Rappels.programmer(c, "cloud://", l);
+                    if (l != null && Coffre.actif(c) && (source == null || source.equals("cloud://"))) {
+                        Rappels.programmer(c, "cloud://", l);
+                        JSONArray w = r.optJSONArray("widget");
+                        if (w != null) TachesWidget.enregistrer(c, w);
+                    }
                 } else {
                     Log.i(TAG, code + " " + r.optString("detail"));
                 }

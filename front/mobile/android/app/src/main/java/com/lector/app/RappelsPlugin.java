@@ -35,6 +35,12 @@ public class RappelsPlugin extends Plugin {
     }
 
     private void ouvrir(Intent intent) {
+        String w = intent == null ? null : intent.getStringExtra(TachesWidget.ACTION);
+        if (w != null && (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            intent.removeExtra(TachesWidget.ACTION);
+            notifyListeners("widget", new JSObject().put("action", w), true);
+            return;
+        }
         String r = intent == null ? null : intent.getStringExtra(Rappels.EXTRA);
         if (r == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         intent.removeExtra(Rappels.EXTRA);
@@ -56,6 +62,8 @@ public class RappelsPlugin extends Plugin {
     public void programmer(PluginCall call) {
         try {
             Rappels.programmer(getContext(), call.getString("source", ""), new JSONArray(call.getString("rappels", "[]")));
+            String w = call.getString("widget");
+            if (w != null) TachesWidget.enregistrer(getContext(), new JSONArray(w));
             call.resolve();
         } catch (JSONException e) {
             call.reject("Invalid reminders");

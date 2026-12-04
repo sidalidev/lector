@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   analyserLigne, analyserNote, basculerTache, vueAujourdhui, rappelsAProgrammer,
-  ligneTache, ajouterAInbox, instantLocal, jourLocal, ajouterJours, nomDeNote,
+  ligneTache, ajouterAInbox, instantLocal, jourLocal, ajouterJours, nomDeNote, tachesWidget,
 } from "./taches.js";
 
 // Node relit TZ à chaque changement : chaque test fixe le fuseau qu'il suppose.
@@ -257,4 +257,22 @@ test("utilitaires", () => {
   assert.equal(nomDeNote("content://x/tree/primary%3ANotes%2FInbox.md"), "Inbox");
   assert.equal(nomDeNote("C:\\Notes\\Day.markdown"), "Day");
   assert.equal(instantLocal(2026, 2, 29, 9, 0), null);
+});
+
+test("widget : tâches ouvertes, en retard ou dans les 14 jours, par jour", () => {
+  dansFuseau("Europe/Paris", () => {
+    const maintenant = instantLocal(2026, 12, 4, 12, 0);
+    const taches = analyserNote([
+      "- [ ] Later ⏰ 2026-12-30 10:00",
+      "- [ ] Soon 📅 2026-12-10",
+      "- [x] Done ⏰ 2026-12-04 10:00",
+      "- [ ] Late ⏰ 2026-11-20 08:00",
+      "- [ ] Now ⏰ 2026-12-04 14:30",
+      "- [ ] No date",
+    ].join("\n"), "cloud://Work/Plan.md");
+    const w = tachesWidget(taches, maintenant);
+    assert.deepEqual(w.map((t) => t.titre), ["Late", "Now", "Soon"]);
+    assert.deepEqual(w[1], { titre: "Now", note: "Plan", chemin: "cloud://Work/Plan.md", ligne: 5, brut: "- [ ] Now ⏰ 2026-12-04 14:30", jour: "2026-12-04", heure: "14:30" });
+    assert.equal(w[2].heure, null);
+  });
 });

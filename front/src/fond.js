@@ -3,7 +3,7 @@
 // rend les rappels au moteur natif. Sans interface.
 import { vaultDeFond } from './services/chaineWeb'
 import { estErreurReseau } from './services/chaine/attente.js'
-import { analyserNote, rappelsNatifs } from './services/taches/taches.js'
+import { analyserNote, rappelsNatifs, tachesWidget } from './services/taches/taches.js'
 
 const fini = (r) => window.LectorFond.fini(JSON.stringify(r))
 
@@ -28,7 +28,7 @@ async function passage() {
   }
   await Promise.all([lecteur(), lecteur(), lecteur(), lecteur()])
   const attente = (await vault.attente.toutes()).filter((e) => !e.refus).length
-  return { code: 'OK', attente, rappels: rappelsNatifs(taches) }
+  return { code: 'OK', attente, rappels: rappelsNatifs(taches), widget: tachesWidget(taches) }
 }
 
 passage().then(fini, (err) => fini({ code: estErreurReseau(err) ? 'OFFLINE' : err?.code || 'ERROR', detail: String(err?.message || err) }))

@@ -13,7 +13,7 @@
 // à la fin d'une synchro et après une écriture de Lector.
 
 import fileSystem from './fileSystem'
-import { analyserNote, rappelsAProgrammer, rappelsNatifs, basculerTache, jourLocal, ligneTache, ajouterAInbox } from './taches/taches.js'
+import { analyserNote, rappelsAProgrammer, rappelsNatifs, tachesWidget, basculerTache, jourLocal, ligneTache, ajouterAInbox } from './taches/taches.js'
 import { cheminDans } from '../utils/chemins'
 
 const NOM_INBOX = 'Inbox.md'
@@ -227,7 +227,7 @@ async function programmer(liste) {
 
 async function programmerAndroid(root, taches) {
   const { LN } = await notifications()
-  await LN.programmer({ source: root, rappels: JSON.stringify(rappelsNatifs(taches)) })
+  await LN.programmer({ source: root, rappels: JSON.stringify(rappelsNatifs(taches)), widget: JSON.stringify(tachesWidget(taches)) })
 }
 
 async function programmerNatif(liste) {
@@ -322,6 +322,20 @@ export function ecouterOuverture(fn) {
     setTimeout(() => fn(o), 0)
   }
   return () => ecouteursOuverture.delete(fn)
+}
+
+/**
+ * Android : le widget Tasks demande « nouvelle tâche » ou « vue Tasks ».
+ * fn('nouvelle' | 'taches'). Gardé par le plugin jusqu'à la première écoute.
+ */
+export function ecouterWidget(fn) {
+  if (!android()) return () => {}
+  let poignee = null
+  let fini = false
+  moteurAndroid().then((LN) => LN.addListener('widget', (x) => fn(x?.action))).then((p) => {
+    if (fini) p.remove(); else poignee = p
+  }).catch(() => {})
+  return () => { fini = true; poignee?.remove() }
 }
 
 // --- Écritures : cocher depuis Today, ajout rapide ---

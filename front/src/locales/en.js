@@ -377,10 +377,10 @@ const en = {
 
   // Document de bienvenue (iOS, premier lancement)
   'welcome.fileName': 'Welcome to Lector',
-  'welcome.content': '# Welcome to Lector\n\nThis is a note. Tap anywhere and write: it is saved and synced by itself, end-to-end encrypted.\n\n- **+** starts a new note, named after its first line\n- **The folder button** shows all your notes, and the next one imports your old Markdown files\n- **Offline** works too: everything leaves when the network is back\n- [ ] Tap this box to check it\n\n## Reminders\n\nGive a task a date, and Lector reminds you:\n\n```\n- [ ] Call the bank ⏰ 2027-03-02 14:30\n- [ ] Pay rent 📅 2027-03-05\n```\n\n**Today**, at the top of your notes, gathers what is due this week.\n',
+  'welcome.content': '# Welcome to Lector\n\nThis is a note. Tap anywhere and write: it is saved and synced by itself, end-to-end encrypted.\n\n- **+** starts a new note, named after its first line\n- **The folder button** shows all your notes, and the next one imports your old Markdown files\n- **Offline** works too: everything leaves when the network is back\n- [ ] Tap this box to check it\n\n## Reminders\n\nGive a task a date, and Lector reminds you:\n\n```\n- [ ] Call the bank ⏰ 2027-03-02 14:30\n- [ ] Pay rent 📅 2027-03-05\n```\n\n**Tasks**, at the top of your notes, gathers what is due this week.\n',
 
   // Zone: Tasks and reminders
-  'tasks.today': 'Today',
+  'tasks.today': 'Tasks',
   'tasks.todaySection': 'Today',
   'tasks.overdue': 'Overdue',
   'tasks.next7': 'Next 7 days',
@@ -411,7 +411,7 @@ const en = {
   'tasks.desktopRunning': 'Reminders appear while Lector is running.',
   'tasks.changed': 'This note changed in the meantime. Open it to check the task.',
   'tasks.writeFailed': 'This task could not be saved. Your note is unchanged.',
-  'cmd.today': 'Today',
+  'cmd.today': 'Tasks',
   'cmd.todayDesc': 'Overdue tasks, today and the next 7 days',
   'cmd.newTask': 'New task',
   'cmd.newTaskDesc': 'Add a task to Inbox.md, with an optional reminder',
