@@ -71,7 +71,7 @@ const FileTreeItem = memo(function FileTreeItem({ item, depth, isExpanded, isAct
   );
 });
 
-function Sidebar({ dirPath, rootDirPath, currentFilePath, focusFolderPath, onFocusFolderHandled, onFileSelected, onReturnHome, onNewFile, refreshKey = 0, hidden = false, onOpenToday, onNewTask, todayActive = false, todayCount = 0 }) {
+function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onReturnHome, onNewFile, refreshKey = 0, hidden = false, onOpenToday, onNewTask, todayActive = false, todayCount = 0 }) {
   const [files, setFiles] = useState([]);
   // Faux tant que la première liste n'est pas arrivée : on n'annonce pas
   // « aucune note » pendant qu'elles se chargent encore.
@@ -167,32 +167,6 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, focusFolderPath, onFoc
     }
   }, [currentFilePath, treeDirPath]);
 
-  // Focus folder from QuickOpen (Cmd+P)
-  useEffect(() => {
-    if (!focusFolderPath || !treeDirPath) return;
-    // Expand all ancestors + the folder itself
-    const relative = focusFolderPath.startsWith(treeDirPath)
-      ? focusFolderPath.slice(treeDirPath.length + 1)
-      : null;
-    if (!relative) { onFocusFolderHandled?.(); return; }
-    const parts = relative.split('/');
-    const toExpand = {};
-    let current = treeDirPath;
-    for (const part of parts) {
-      current = current + '/' + part;
-      toExpand[current] = true;
-    }
-    setExpandedFolders(prev => ({ ...prev, ...toExpand }));
-    // Highlight the focused folder temporarily
-    setHighlightedPath(focusFolderPath);
-    setTimeout(() => {
-      // Scroll to the focused element
-      const el = document.querySelector(`[data-path="${CSS.escape(focusFolderPath)}"]`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 100);
-    setTimeout(() => setHighlightedPath(null), 2000);
-    onFocusFolderHandled?.();
-  }, [focusFolderPath, treeDirPath, onFocusFolderHandled]);
 
   const toggleFolder = useCallback((path) => {
     setExpandedFolders(prev => ({

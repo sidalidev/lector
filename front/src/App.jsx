@@ -30,7 +30,6 @@ const ReadingRuler = lazy(() => import('./components/ReadingRuler'));
 
 // Chargés uniquement quand utilisés
 const SearchBar = lazy(() => import('./components/SearchBar'));
-const QuickOpen = lazy(() => import('./components/QuickOpen'));
 const CommandPalette = lazy(() => import('./components/CommandPalette'));
 const GlobalSearch = lazy(() => import('./components/GlobalSearch'));
 const ChaineSync = lazy(() => import('./components/ChaineSync'));
@@ -93,10 +92,8 @@ function App() {
   // New states with persistence
   const [history, setHistory] = useState([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
-  const [showQuickOpen, setShowQuickOpen] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showGlobalSearch, setShowGlobalSearch] = useState(false);
-  const [focusFolderPath, setFocusFolderPath] = useState(null);
   const [sidebarWidth, setSidebarWidth] = useState(() => storage.get('sidebarWidth', 220));
   const [rightSidebarWidth, setRightSidebarWidth] = useState(() => storage.get('rightSidebarWidth', 200));
   const [showRightSidebar, setShowRightSidebar] = useState(() => storage.get('showRightSidebar', true));
@@ -404,6 +401,15 @@ function App() {
     </Suspense>
   );
 
+  // Cmd+P: open the sidebar if needed, then put the cursor in its file search
+  const focusFileSearch = () => {
+    setShowSidebar(true);
+    setTimeout(() => {
+      const input = document.querySelector('.sidebar-search-input');
+      if (input) { input.focus(); input.select(); }
+    }, 50);
+  };
+
   // Menu shortcuts (route Cmd/Ctrl+P and Cmd/Ctrl+Shift+P from native menu: needed on Linux/Win)
   const currentDocRef = useRef(currentDoc);
   useEffect(() => { currentDocRef.current = currentDoc }, [currentDoc]);
@@ -412,7 +418,7 @@ function App() {
     return window.electron.onMenuShortcut((name) => {
       if (name === 'command-palette') setShowCommandPalette(prev => !prev);
       else if (name === 'about') setShowAbout(true);
-      else if (name === 'quick-open') setShowQuickOpen(prev => !prev);
+      else if (name === 'quick-open') focusFileSearch();
       else if (name === 'new-task') { if (rootDirPathRef.current) setShowNewTask(true); }
       else if (name === 'refresh-files') {
         // Re-scan vault from disk + re-read current open doc (catches edits made
@@ -533,10 +539,10 @@ function App() {
         setShowCommandPalette(prev => !prev);
         return;
       }
-      // Cmd+P for quick open
+      // Cmd+P: jump to the sidebar file search
       if ((e.metaKey || e.ctrlKey) && e.key === 'p') {
         e.preventDefault();
-        setShowQuickOpen(prev => !prev);
+        focusFileSearch();
         return;
       }
       // Cmd+Shift+F for global search
@@ -1000,8 +1006,6 @@ function App() {
                 dirPath={currentDoc?.dirPath}
                 rootDirPath={rootDirPath}
                 currentFilePath={currentDoc?.filePath}
-                focusFolderPath={focusFolderPath}
-                onFocusFolderHandled={() => setFocusFolderPath(null)}
                 onFileSelected={() => {}}
                 onReturnHome={handleReturnToSourcePicker}
                 onNewFile={handleQuickNote}
@@ -1117,19 +1121,6 @@ function App() {
 
       </div>
 
-      {/* Quick Open (Cmd+P) */}
-      {showQuickOpen && (
-        <Suspense fallback={null}>
-          <QuickOpen
-            rootDirPath={rootDirPath}
-            onClose={() => setShowQuickOpen(false)}
-            onFocusFolder={(path) => {
-              setFocusFolderPath(path);
-              setShowSidebar(true);
-            }}
-          />
-        </Suspense>
-      )}
 
       {/* Command Palette (Cmd+Shift+P) */}
       {showCommandPalette && (
@@ -1276,8 +1267,6 @@ function App() {
                     dirPath={currentDoc?.dirPath}
                     rootDirPath={rootDirPath}
                     currentFilePath={currentDoc?.filePath}
-                    focusFolderPath={focusFolderPath}
-                    onFocusFolderHandled={() => setFocusFolderPath(null)}
                     onFileSelected={() => closeMobilePopover()}
                     onReturnHome={() => { closeMobilePopover(); handleReturnToSourcePicker(); }}
                     onNewFile={handleQuickNote}

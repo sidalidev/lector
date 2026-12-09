@@ -158,14 +158,6 @@ const en = {
   'gsearch.noResults': 'No results',
   'gsearch.moreResults': '+{n} results',
 
-  // QuickOpen
-  'quick.placeholder': 'File or folder... (> to search content)',
-  'quick.contentPlaceholder': 'Search in files...',
-  'quick.searchContent': 'Search in content',
-  'quick.searching': 'Searching...',
-  'quick.noResults': 'No results',
-  'quick.typeToSearch': 'Type to search in all files',
-
   // ErrorBoundary
   'error.occurred': 'An error occurred',
   'error.retry': 'Retry',
