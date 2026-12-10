@@ -111,6 +111,8 @@ const en = {
   'cmd.cloud': 'Sync',
   'cmd.cloudDesc': 'Sync your documents between your devices, encrypted',
   'app.about': 'About',
+  'cmd.print': 'Print',
+  'cmd.printDesc': 'Print this note or save it as a PDF (⌘⌥P)',
   'cmd.about': 'About Lector',
   'cmd.aboutDesc': 'Version, principles, privacy and credits',
   'about.version': 'Version {version}',

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore, lazy, Suspense } from 'react';
 import {
   Folder, Sliders, List, X,
-  RefreshCw, Info, Share2, History, Plus, Search, Cloud, FolderInput, Ruler, Volume2, VolumeX } from 'lucide-react';
+  RefreshCw, Info, Share2, History, Plus, Search, Cloud, FolderInput, Ruler, Volume2, VolumeX, Printer } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import RightSidebar from './components/FloatingTOC';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -401,6 +401,12 @@ function App() {
     </Suspense>
   );
 
+  // Impression de la note ouverte : la feuille @media print d'App.css retire l'interface.
+  const printDocument = () => {
+    setMobilePopover(null);
+    setTimeout(() => window.print(), 80);
+  };
+
   // Cmd+P: open the sidebar if needed, then put the cursor in its file search
   const focusFileSearch = () => {
     setShowSidebar(true);
@@ -537,6 +543,12 @@ function App() {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
         e.preventDefault();
         setShowCommandPalette(prev => !prev);
+        return;
+      }
+      // Cmd+Option+P: print the open note
+      if ((e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === 'KeyP') {
+        e.preventDefault();
+        if (currentDocRef.current) printDocument();
         return;
       }
       // Cmd+P: jump to the sidebar file search
@@ -1142,6 +1154,7 @@ function App() {
                 case 'today': openToday(); break;
                 case 'ruler': setShowRuler(prev => !prev); break;
                 case 'sounds': basculerSons(); break;
+                case 'print': if (currentDoc) printDocument(); break;
               }
             }}
           />
@@ -1305,6 +1318,12 @@ function App() {
                       <span className="tool-icon">{sons ? <Volume2 size={20} /> : <VolumeX size={20} />}</span>
                       <span className="tool-label">{t('cmd.sounds')}</span>
                     </button>
+                    {currentDoc && !fileSystem.isCapacitor() && (
+                      <button className="mobile-tool-btn" onClick={printDocument}>
+                        <span className="tool-icon"><Printer size={20} /></span>
+                        <span className="tool-label">{t('cmd.print')}</span>
+                      </button>
+                    )}
                     <Tooltip text={t('cmd.aboutDesc')} position="bottom">
                       <button
                         className="mobile-tool-btn"
