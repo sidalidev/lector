@@ -17,6 +17,9 @@ export function allerALigne(n, options) { return courant?.allerALigne(n, options
 /** Ligne du fichier en haut de l'écran (pour le sommaire et la position de lecture). */
 export function ligneEnHaut() { return courant?.ligneEnHaut() ?? null }
 
+/** Dessine toute la note (avant une impression). Renvoie la fonction qui rétablit l'affichage normal. */
+export function toutAfficher() { return courant?.toutAfficher?.() ?? (() => {}) }
+
 /** Fait défiler jusqu'à la position `pos` du texte (curseur d'un co-auteur). */
 export function allerAPosition(pos) { courant?.allerAPosition(pos) }
 

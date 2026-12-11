@@ -870,6 +870,23 @@ button,
 /* Print / PDF Export     */
 /* ===================== */
 @media print {
+  @page {
+    margin: 14mm;
+  }
+
+  /* The screen keeps the app one window tall and clips the rest: on paper the
+     note must run over as many pages as it needs. */
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  #root {
+    display: block !important;
+  }
+
   /* Hide all UI chrome */
   .titlebar,
   .sidebar-container,
@@ -888,8 +905,12 @@ button,
     display: none !important;
   }
 
-  /* Make everything flow naturally for print */
+  /* Make everything flow naturally for print. A sheet of paper is narrower
+     than 768px, so the phone layout applies and pins the app to the window:
+     back into the flow. */
   .app {
+    position: static !important;
+    inset: auto !important;
     height: auto !important;
     overflow: visible !important;
   }
@@ -908,6 +929,17 @@ button,
   .document-view {
     overflow: visible !important;
     height: auto !important;
+  }
+
+  /* Plain blocks from the page down to the note: cut into pages, the nested
+     flex columns of the screen layout added an empty page at the end. */
+  .app,
+  .main-content,
+  .content-area,
+  .document-view,
+  .markdown-editor-container {
+    display: block !important;
+    min-height: 0 !important;
   }
 }
 

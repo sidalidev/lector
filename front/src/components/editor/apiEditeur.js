@@ -84,6 +84,24 @@ export function creerApi(view) {
       return view.state.doc.lineAt(bloc.from).number
     },
 
+    // Avant d'imprimer. CodeMirror ne dessine que les lignes à l'écran, et le
+    // reste seulement une fois la mise en page d'impression commencée : trop
+    // tard pour le compte des pages (une page vide en trop, ou la fin coupée).
+    // On dessine donc toute la note d'abord. Renvoie de quoi revenir à l'état
+    // normal. `viewState.printing` est le drapeau que CodeMirror lève lui-même
+    // pendant une impression ; il n'a pas d'équivalent public.
+    toutAfficher() {
+      const etat = view.viewState
+      if (!etat || !('printing' in etat)) return () => {}
+      etat.printing = true
+      view.measure()
+      return () => {
+        if (!view.dom.isConnected) return
+        etat.printing = false
+        view.requestMeasure()
+      }
+    },
+
     allerAPosition(pos) {
       const p = Math.max(0, Math.min(pos, view.state.doc.length))
       view.dispatch({ effects: EditorView.scrollIntoView(p, { y: 'center' }) })

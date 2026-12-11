@@ -8,6 +8,8 @@
 - Tasks is the new name of Today: overdue, today and the next 7 days, from every note.
 - Android: a Tasks widget for the home screen. It shows what is overdue, due today and in the next 7 days, in the app's colors, light or dark. Touch a task to open its note at that line, + to add one, the title to open Tasks. It reads only the list the app already keeps for reminders: no network, nothing new leaves the phone.
 - The file list no longer says "No .md files" while your notes are still loading, or when the network failed: it waits and tries again.
+- Print the open note (Tools, the command palette or Cmd+Option+P). The whole note prints, on as many pages as it needs, at a size made for paper and across the full width of the sheet. A title stays with the text that follows it, a table row is never cut in two, and numbered lists keep their numbers.
+- Tables no longer cut a word in two when a column is narrow.
 
 ## 2.3.1 (2026-12-03)
 

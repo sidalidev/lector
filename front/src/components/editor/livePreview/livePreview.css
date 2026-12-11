@@ -260,6 +260,10 @@
   border-bottom: 1px solid var(--border-color, rgba(127, 127, 127, 0.2));
   text-align: left;
   vertical-align: top;
+  /* The editor wraps anywhere, which let a narrow column cut « engineeri-ng »
+     in two: in a table, words stay whole and the table scrolls if it must. */
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .cm-editor.cm-lp .cm-lp-tableau th {
@@ -273,6 +277,7 @@
   padding: 1px 5px;
   border-radius: 5px;
   background: var(--bg-secondary);
+  overflow-wrap: anywhere;
 }
 
 /* Recherche dans la note */
@@ -344,4 +349,74 @@
   font-size: 0.85em;
   opacity: 0.75;
   margin-bottom: 6px;
+}
+
+/* --- Impression --------------------------------------------------------- */
+
+/* La note sur papier : toute la largeur de la feuille, un corps de livre,
+   aucune des marges de l'écran (les 40vh sous la dernière ligne imprimaient
+   une page vide). */
+@media print {
+  /* En blocs simples : découpée en pages, la colonne flex de l'éditeur
+     ajoutait une page vide à la fin. */
+  .markdown-editor-container .cm-editor.cm-lp {
+    display: block !important;
+    font-size: 10.5pt !important;
+    min-height: 0 !important;
+  }
+
+  .markdown-editor-container .cm-editor.cm-lp .cm-scroller {
+    display: block !important;
+    height: auto !important;
+    line-height: 1.5;
+    overflow: visible !important;
+  }
+
+  .markdown-editor-container .cm-editor.cm-lp .cm-content {
+    max-width: none !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    font-size: 10.5pt !important;
+  }
+
+  /* Les numéros de liste apparaissent en fondu à l'écran : sur papier,
+     l'animation les laissait invisibles. */
+  .cm-editor.cm-lp .cm-lp-marque {
+    animation: none;
+  }
+
+  /* Ni curseur ni sélection. */
+  .cm-editor.cm-lp .cm-cursorLayer,
+  .cm-editor.cm-lp .cm-selectionLayer {
+    display: none !important;
+  }
+
+  .cm-editor.cm-lp .cm-lp-tableau {
+    overflow: visible;
+  }
+
+  .cm-editor.cm-lp .cm-lp-tableau table {
+    width: 100%;
+    line-height: 1.4;
+  }
+
+  .cm-editor.cm-lp .cm-lp-tableau th,
+  .cm-editor.cm-lp .cm-lp-tableau td {
+    padding: 4px 8px;
+  }
+
+  /* Un titre reste avec ce qui le suit ; une ligne de tableau, une image ou
+     un diagramme ne se coupe pas en deux. */
+  .cm-editor.cm-lp .cm-lp-h1,
+  .cm-editor.cm-lp .cm-lp-h2,
+  .cm-editor.cm-lp .cm-lp-h3,
+  .cm-editor.cm-lp .cm-lp-h4 {
+    break-after: avoid;
+  }
+
+  .cm-editor.cm-lp .cm-lp-tableau tr,
+  .cm-editor.cm-lp .cm-lp-image,
+  .cm-editor.cm-lp .cm-lp-diagramme {
+    break-inside: avoid;
+  }
 }

@@ -15,7 +15,7 @@ import { vueAujourdhui } from './services/taches/taches.js'
 import { haptique } from './services/haptique'
 import { sonsActifs, reglerSons, prechargerSons } from './services/sons'
 import { messageChaine } from './utils/messagesErreur'
-import { allerALigne, ecrireALaFin, remplacerTexte } from './services/editeurCourant'
+import { allerALigne, ecrireALaFin, remplacerTexte, toutAfficher } from './services/editeurCourant'
 import { prechargerEditeur } from './services/prechargement'
 import './App.css';
 
@@ -402,9 +402,21 @@ function App() {
   );
 
   // Impression de la note ouverte : la feuille @media print d'App.css retire l'interface.
+  // L'éditeur dessine toute la note avant, sinon le compte des pages est faux.
   const printDocument = () => {
     setMobilePopover(null);
-    setTimeout(() => window.print(), 80);
+    setTimeout(() => {
+      const retablir = toutAfficher();
+      const fin = () => {
+        window.removeEventListener('afterprint', fin);
+        clearTimeout(secours);
+        retablir();
+      };
+      // `afterprint` ne vient pas partout : au pire, retour à la normale après une minute.
+      const secours = setTimeout(fin, 60000);
+      window.addEventListener('afterprint', fin);
+      window.print();
+    }, 80);
   };
 
   // Cmd+P: open the sidebar if needed, then put the cursor in its file search

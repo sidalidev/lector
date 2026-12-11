@@ -195,7 +195,7 @@
   --display-tracking: -0.02em;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
 
