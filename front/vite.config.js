@@ -16,11 +16,13 @@ const pkg = JSON.parse(readFileSync('../package.json', 'utf-8'));
 //   mobile n'est pas sur son origine). Aucun autre service n'est appelé.
 // - frame-src : vidéos YouTube, Vimeo, Rumble citées dans une note ; pages
 //   HTML locales intégrées sur ordinateur (lector-local:).
+// - img-src : https seulement pour une image distante (jamais en clair, http:).
+//   Dans un document partagé (/d/), elle attend en plus un clic (decorations.js).
 const POLITIQUE = {
   'default-src': ["'self'"],
   'script-src': ["'self'"],
   'style-src': ["'self'", "'unsafe-inline'"],
-  'img-src': ["'self'", 'data:', 'blob:', 'https:', 'http:', 'lector-local:'],
+  'img-src': ["'self'", 'data:', 'blob:', 'https:', 'lector-local:'],
   'media-src': ["'self'", 'data:', 'blob:', 'https:', 'http:', 'lector-local:'],
   'font-src': ["'self'", 'data:'],
   'connect-src': [

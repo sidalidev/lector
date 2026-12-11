@@ -11,6 +11,7 @@ import * as Y from 'yjs'
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import { Download, History, Lock, Share2, X } from 'lucide-react'
 import MarkdownEditor from '../MarkdownEditor'
+import { optionsApercu } from '../editor/livePreview/index.js'
 import LienPartage from './LienPartage'
 import Historique from '../Historique'
 import { noter } from '../../services/historique.js'
@@ -118,6 +119,8 @@ function Editeur({ session, lectureSeule, onView }) {
     return [
       keymap.of(yUndoManagerKeymap),
       yCollab(session.texte, session.presence, { undoManager: annuler }),
+      // Images distantes au clic : l'auteur du document ne voit pas l'IP des lecteurs.
+      optionsApercu.of({ imagesDistantesAuClic: true }),
       ...(lectureSeule ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []),
     ]
   }, [session, lectureSeule])

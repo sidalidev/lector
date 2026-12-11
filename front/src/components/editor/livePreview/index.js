@@ -19,6 +19,7 @@ export { optionsApercu } from './options.js'
 const decorationsDe = (view) => construireDecorations(view.state, view.visibleRanges, {
   focus: view.hasFocus,
   resoudreImage: view.state.facet(optionsApercu).resoudreImage,
+  imagesDistantesAuClic: Boolean(view.state.facet(optionsApercu).imagesDistantesAuClic),
 })
 
 // Identifiant d'ancre d'un titre, comme GitHub : « Mon titre ! » → mon-titre

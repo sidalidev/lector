@@ -213,6 +213,22 @@
   border-radius: 12px;
 }
 
+.cm-editor.cm-lp .cm-lp-image-charger {
+  display: inline-block;
+  padding: 6px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.cm-editor.cm-lp .cm-lp-image-charger:hover {
+  color: var(--text-primary);
+}
+
 .cm-editor.cm-lp .cm-lp-image-absente {
   display: inline-block;
   padding: 4px 10px;

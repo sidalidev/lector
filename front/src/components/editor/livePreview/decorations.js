@@ -46,20 +46,61 @@ export const ADRESSE_OUVRABLE = /^(https?:\/\/|mailto:)/i
 // Jamais cliquables. Les autres (note voisine, #titre) sont confiées à l'hôte.
 const ADRESSE_INTERDITE = /^\s*(javascript|data|vbscript|file):/i
 
-/** Image d'une note. Une image locale est résolue par l'hôte (optionsApercu). */
+// Images distantes (http, https) acceptées d'un clic dans cette page : elles
+// restent affichées quand le widget est recréé (défilement, curseur).
+const distantesAcceptees = new Set()
+
+/** Vrai pour une image chargée depuis un autre serveur (http: ou https:). */
+export const estImageDistante = (src) => /^https?:/i.test(String(src).trim())
+
+/**
+ * Image d'une note. Une image locale est résolue par l'hôte (optionsApercu).
+ * Avec `auClic` (document partagé /d/), une image distante ne se charge qu'au
+ * clic : sinon, l'auteur du document apprendrait l'adresse IP de chaque
+ * lecteur par son serveur d'images. Les images data:, blob: et locales ne
+ * changent pas.
+ */
 export class ImageWidget extends WidgetType {
-  constructor(src, alt, resoudre) {
+  constructor(src, alt, resoudre, auClic = false) {
     super()
     this.src = src
     this.alt = alt
     this.resoudre = resoudre
+    this.auClic = auClic
   }
 
-  eq(autre) { return autre.src === this.src && autre.alt === this.alt }
+  eq(autre) { return autre.src === this.src && autre.alt === this.alt && autre.auClic === this.auClic }
 
   get estimatedHeight() { return 240 }
 
   toDOM(view) {
+    if (this.auClic && estImageDistante(this.src) && !distantesAcceptees.has(this.src)) return this.attente(view)
+    return this.image(view)
+  }
+
+  /** Bouton à la place de l'image : rien n'est demandé au serveur avant le clic. */
+  attente(view) {
+    const el = document.createElement('span')
+    el.className = 'cm-lp-image cm-lp-image-attente'
+    const bouton = document.createElement('button')
+    bouton.type = 'button'
+    bouton.className = 'cm-lp-image-charger'
+    let hote = ''
+    try { hote = new URL(this.src.trim()).host } catch { hote = '' }
+    const nom = this.alt ? `"${this.alt}"` : 'image'
+    bouton.textContent = hote ? `Load ${nom} from ${hote}` : `Load ${nom}`
+    bouton.title = 'Loading it tells that server your IP address'
+    bouton.addEventListener('click', (e) => {
+      e.preventDefault()
+      distantesAcceptees.add(this.src)
+      el.replaceWith(this.image(view))
+      view.requestMeasure()
+    })
+    el.appendChild(bouton)
+    return el
+  }
+
+  image(view) {
     const el = document.createElement('span')
     el.className = 'cm-lp-image'
     const img = document.createElement('img')
@@ -86,7 +127,8 @@ export class ImageWidget extends WidgetType {
     return el
   }
 
-  ignoreEvent() { return false }
+  // Le bouton de chargement garde ses clics ; le reste passe à l'éditeur.
+  ignoreEvent(e) { return Boolean(e?.target?.closest?.('.cm-lp-image-charger')) }
 }
 
 /** Case à cocher d'une tâche. `<span role="checkbox">` plutôt qu'un <input> : stylable partout. */
@@ -131,7 +173,7 @@ export function lignesActives(state, focus) {
  * Décorations des plages `plages` ([{ from, to }], en pratique
  * view.visibleRanges). Renvoie un DecorationSet.
  */
-export function construireDecorations(state, plages, { focus = true, resoudreImage = null } = {}) {
+export function construireDecorations(state, plages, { focus = true, resoudreImage = null, imagesDistantesAuClic = false } = {}) {
   const doc = state.doc
   const actives = lignesActives(state, focus)
   const active = (pos) => actives.has(doc.lineAt(pos).number)
@@ -219,7 +261,7 @@ export function construireDecorations(state, plages, { focus = true, resoudreIma
             const texte = doc.sliceString(n.from, n.to)
             const alt = /^!\[([^\]]*)\]/.exec(texte)?.[1] ?? ''
             if (!src) break
-            deco.push(Decoration.replace({ widget: new ImageWidget(src, alt, resoudreImage) }).range(n.from, n.to))
+            deco.push(Decoration.replace({ widget: new ImageWidget(src, alt, resoudreImage, imagesDistantesAuClic) }).range(n.from, n.to))
             return false
           }
           case 'LinkMark': case 'LinkTitle':
