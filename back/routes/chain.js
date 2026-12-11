@@ -10,7 +10,8 @@ const prisma = require('../services/prisma')
 const stockage = require('../services/stockageChaine')
 const flux = require('../services/fluxChaine')
 const { requireChain, lireIdentite, preuveAcceptee } = require('../middleware/requireChain')
-const { creations, cleIp } = require('../services/limiteurs')
+const { limitesCasiers, refusCreation, compterCreation, cleIp } = require('../services/limiteurs')
+const { disquePresquePlein } = require('../services/disque')
 const { reseauxLecteurs } = require('../services/reseauxLecteurs')
 const { etatCasier, effacerCasier } = require('../services/casiers')
 const { verifierChaine, estSuspect } = require('../services/verificationChaine')
@@ -80,6 +81,10 @@ function conditionsRemplies(req, shaActuel) {
   return !(siAucun && correspond(siAucun))
 }
 
+function disquePlein(res) {
+  return res.status(503).json({ error: 'Server storage is almost full, try again later', code: 'SERVER_STORAGE_FULL' })
+}
+
 function conflit(res, shaActuel) {
   return res.status(412).json({ error: 'Document changed on the server', code: 'CONFLICT', current: shaActuel })
 }
@@ -95,16 +100,19 @@ router.post('/', async (req, res) => {
     const identite = lireIdentite(req, res)
     if (!identite) return
     const { chainId, empreinte } = identite
-    const ip = cleIp(req.ip)
+    const ip = req.ip
     // Une création à la fois : sans cela, des requêtes parallèles passeraient
-    // toutes la limite par IP et le plafond global avant que la première compte.
+    // toutes les limites et le plafond global avant que la première compte.
     const { existante, chain, refus } = await sousVerrou('chain:create', async () => {
       const existante = await prisma.chain.findUnique({ where: { id: chainId } })
       if (existante) return { existante }
-      if (creations.estLimite(ip)) return { refus: 'limite' }
+      const limite = refusCreation(limitesCasiers, ip)
+      if (limite === 'ip' || limite === 'reseau') return { refus: 'limite' }
+      if (limite === 'global') return { refus: 'rythme' }
       if (await prisma.chain.count() >= MAX_CHAINES) return { refus: 'plein' }
+      if (await disquePresquePlein()) return { refus: 'disque' }
       const chain = await prisma.chain.create({ data: { id: chainId, proofHash: empreinte } })
-      creations.compter(ip)
+      compterCreation(limitesCasiers, ip)
       return { chain }
     })
     if (existante) {
@@ -114,10 +122,11 @@ router.post('/', async (req, res) => {
     if (refus === 'limite') {
       return res.status(429).json({ error: 'Too many chains created, try again later', code: 'CHAIN_CREATE_LIMITED' })
     }
-    if (refus === 'plein') {
-      console.warn('[chain] capacity reached, creation refused')
+    if (refus === 'plein' || refus === 'rythme') {
+      console.warn(refus === 'plein' ? '[chain] capacity reached, creation refused' : '[chain] global creation rate reached, creation refused')
       return res.status(503).json({ error: 'Server is full, try again later', code: 'CHAIN_CAPACITY' })
     }
+    if (refus === 'disque') return disquePlein(res)
     console.log(`[chain ${prefixe(chainId)}] created`)
     return res.status(201).json(etatCasier(chain))
   } catch (err) {
@@ -264,6 +273,10 @@ router.put('/docs/:docId', requireChain, brut, async (req, res) => {
     // par octet. Un faux positif est négligeable (moins d'une chance sur
     // 10 millions pour 32 octets) et disparaît au nouvel essai (nouvel IV).
     if (estSuspect(bloc)) return res.status(400).json({ error: 'Block looks like plaintext', code: 'ENVELOPE_INVALID' })
+
+    // Disque presque plein : refusé avant d'écrire quoi que ce soit (503,
+    // le client garde la note et réessaie plus tard).
+    if (await disquePresquePlein()) return disquePlein(res)
 
     const sha256 = sha256Hex(bloc)
     const resultat = await sousVerrou(`${req.chain.id}:${docId}`, () => deposer(req, docId, { bloc, sha256, pathEnc, mtime }))

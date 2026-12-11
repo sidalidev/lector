@@ -1046,7 +1046,8 @@ test.describe('API Chaîne : anti-abus (CHAIN_RATE_LIMITS=on)', () => {
   let serveur
 
   test.beforeAll(async () => {
-    serveur = await lancerServeur('abus', PORT_ABUS, { CHAIN_RATE_LIMITS: 'on', CHAIN_MAX_CHAINS: String(MAX_CHAINES_ABUS) })
+    // /48 abaissé à 8 (20 par défaut) pour le tester sans dépasser le plafond de 30 casiers.
+    serveur = await lancerServeur('abus', PORT_ABUS, { CHAIN_RATE_LIMITS: 'on', CHAIN_MAX_CHAINS: String(MAX_CHAINES_ABUS), CHAIN_CREATE_PER_HOUR_48: '8' })
   })
 
   test.afterAll(async () => {
@@ -1109,6 +1110,14 @@ test.describe('API Chaîne : anti-abus (CHAIN_RATE_LIMITS=on)', () => {
     for (let i = 1; i <= 5; i++) expect(await creer(`2001:db8:5:6::${i}`)).toBe(201)
     expect(await creer('2001:db8:5:6:ffff:1:2:3')).toBe(429)
     expect(await creer('2001:db8:5:7::1')).toBe(201)
+  })
+
+  test('IPv6 : un même /48 crée au plus 8 casiers par heure, quel que soit le nombre de /64', async ({ request }) => {
+    const creer = async (ip) => (await request.post(`${BASE_ABUS}/v1/chain`, depuis(ip, await nouvelleChaine()))).status()
+    for (let i = 1; i <= 4; i++) expect(await creer(`2001:db8:48:1::${i}`)).toBe(201)
+    for (let i = 1; i <= 4; i++) expect(await creer(`2001:db8:48:${i + 1}::1`)).toBe(201)
+    expect(await creer('2001:db8:48:99::1')).toBe(429)
+    expect(await creer('2001:db8:49:1::1')).toBe(201)
   })
 
   test('plafond global de casiers : jamais dépassé, même en rafale depuis des IP différentes', async ({ request }) => {
@@ -1254,5 +1263,74 @@ test.describe('API Chaîne : journal et disque', () => {
     for (const marqueur of marqueursClair) {
       expect(contientOctets(fichiers, marqueur), `« ${marqueur} » trouvé sur le disque`).toBe(false)
     }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Rythme global de création et disque presque plein : serveurs à part
+// ---------------------------------------------------------------------------
+
+test.describe('API Chaîne : rythme global de création', () => {
+  let serveur
+
+  test.beforeAll(async () => {
+    serveur = await lancerServeur('rythme', PORT_TEST + 4, { CHAIN_RATE_LIMITS: 'on', CHAIN_CREATE_GLOBAL_PER_HOUR: '3' })
+  })
+
+  test.afterAll(async () => {
+    await serveur?.arreter()
+  })
+
+  test('au-delà du rythme global, 503 CHAIN_CAPACITY même depuis des réseaux neufs ; la reprise passe', async ({ request }) => {
+    const depuis = (ip, cles) => ({ headers: enTetes(cles, { 'X-Forwarded-For': ip }) })
+    const premiers = []
+    for (let i = 1; i <= 3; i++) {
+      const cles = await nouvelleChaine()
+      expect((await request.post(`${serveur.url}/v1/chain`, depuis(`198.51.100.${i}`, cles))).status()).toBe(201)
+      premiers.push(cles)
+    }
+    const refus = await request.post(`${serveur.url}/v1/chain`, depuis('203.0.113.50', await nouvelleChaine()))
+    expect(refus.status()).toBe(503)
+    expect((await refus.json()).code).toBe('CHAIN_CAPACITY')
+    expect((await request.post(`${serveur.url}/v1/chain`, depuis('203.0.113.51', premiers[0]))).status()).toBe(200)
+    expect(await serveur.base.chain.count()).toBe(3)
+    expect(serveur.journal).not.toContain('198.51.100.')
+    expect(serveur.journal).not.toContain('203.0.113.')
+  })
+})
+
+test.describe('API Chaîne : disque presque plein', () => {
+  let serveur
+
+  test.beforeAll(async () => {
+    // 100 % de place libre exigée : le disque paraît toujours plein.
+    serveur = await lancerServeur('disque', PORT_TEST + 5, { DATA_MIN_FREE_PERCENT: '100' })
+  })
+
+  test.afterAll(async () => {
+    await serveur?.arreter()
+  })
+
+  test('création et dépôt refusés en 503 SERVER_STORAGE_FULL, rien d\'écrit ; la lecture passe', async ({ request }) => {
+    const r = vers(request, serveur.url)
+    const refus = await r.post('/v1/chain', { headers: enTetes(await nouvelleChaine()) })
+    expect(refus.status()).toBe(503)
+    expect((await refus.json()).code).toBe('SERVER_STORAGE_FULL')
+    expect(await serveur.base.chain.count()).toBe(0)
+
+    // Un casier qui existait avant que le disque se remplisse.
+    const cles = await nouvelleChaine()
+    const proofHash = crypto.createHash('sha256').update(Buffer.from(cles.preuve, 'base64url')).digest('hex')
+    await serveur.base.chain.create({ data: { id: cles.id, proofHash } })
+    expect((await r.get('/v1/chain', { headers: enTetes(cles) })).status()).toBe(200)
+    const doc = await chaine.chiffrerDocAvec(cles, 'Plein.md', new TextEncoder().encode('# Plein'))
+    const depot = await r.put(`/v1/chain/docs/${doc.docId}`, {
+      headers: enTetes(cles, { 'Content-Type': 'application/octet-stream', 'X-Lector-Path-Enc': doc.pathEnc, 'X-Lector-Mtime': MTIME }),
+      data: Buffer.from(doc.contentEnc),
+    })
+    expect(depot.status()).toBe(503)
+    expect((await depot.json()).code).toBe('SERVER_STORAGE_FULL')
+    expect(await serveur.base.chainDoc.count()).toBe(0)
+    expect(fichiersSous(serveur.racine)).toEqual([])
   })
 })

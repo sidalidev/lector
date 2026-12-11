@@ -228,6 +228,55 @@ test("Compactage : le journal reste court, un nouvel arrivant reçoit tout le te
   await attendre(() => tard.lire() === sid.lire() && tard.lire().includes("ligne 39"), "rattrapage après compactage");
 });
 
+test("Compactage : seul le propriétaire compacte ; un invité ne peut pas effacer l'historique", async () => {
+  const { url, stockage, trames } = await demarrerRelais({ compacterApres: 5 });
+  const K = nouvelleCle();
+  const O = nouveauSecretProprietaire();
+  const sid = await personne({ K, url, nom: "Sid", O });
+  sid.client.connecter();
+  await attendre(() => sid.client.statut === STATUTS.EN_LIGNE, "en ligne");
+  sid.client.fermer();
+  // Un invité seul écrit beaucoup : on ne lui demande jamais d'instantané.
+  const lea = await personne({ K, url, nom: "Léa" });
+  lea.client.connecter();
+  await attendre(() => lea.client.statut === STATUTS.EN_LIGNE, "invitée en ligne");
+  const avantTrames = trames.length;
+  for (let i = 0; i < 20; i++) {
+    lea.texte.insert(lea.texte.length, `ligne ${i}\n`);
+    await new Promise((r) => setTimeout(r, 2));
+  }
+  await attendre(() => lea.client.enAttente.length === 0, "tout acquitté");
+  assert.ok(!trames.slice(avantTrames).some((t) => t.includes('"compact')), "ni compact? ni compact pour une invitée");
+
+  // Un invité malveillant envoie un instantané vide, à la main : refusé, rien ne change.
+  const salon = await preparerSalon(K);
+  const avant = (await stockage.entrees(salon.id, 0)).length;
+  const reponse = await new Promise((resolve) => {
+    const ws = new WebSocket(url);
+    ws.onopen = () => ws.send(JSON.stringify({ t: "hello", v: 1, room: salon.id, proof: salon.preuve }));
+    ws.onmessage = (ev) => {
+      const trame = JSON.parse(ev.data);
+      if (trame.t === "welcome") {
+        const d = Buffer.concat([Buffer.from([1]), Buffer.alloc(92)]).toString("base64url");
+        ws.send(JSON.stringify({ t: "compact", upto: trame.seq, d }));
+      } else if (trame.t === "error") {
+        resolve(trame.code);
+        ws.close();
+      }
+    };
+  });
+  assert.equal(reponse, "NOT_OWNER");
+  assert.equal((await stockage.entrees(salon.id, 0)).length, avant);
+
+  // Le propriétaire revient : le relais lui demande un instantané, le journal raccourcit.
+  const retour = await personne({ K, url, nom: "Sid", O });
+  retour.client.connecter();
+  await attendre(async () => (await stockage.entrees(salon.id, 0)).length <= 2, "compacté par le propriétaire");
+  const tard = await personne({ K, url, nom: "Tom" });
+  tard.client.connecter();
+  await attendre(() => tard.lire().includes("ligne 19"), "rattrapage après compactage");
+});
+
 test("Quota du salon : la modification reste sur l'appareil et l'interface le sait", async () => {
   const { url } = await demarrerRelais({ quotaOctets: 2000 });
   const K = nouvelleCle();

@@ -82,7 +82,7 @@ One WebSocket per open document: `wss://<host>/v1/collab`. The URL is the same f
 | `{"t":"hello","v":1,"room":"<32 hex>","proof":"<43 b64url>","since":<int>,"owner":"<64 hex>"?}` | First frame, within 10 s. `since`: last sequence number the client has. `owner`: `SHA-256(O)`, sent by the owner only, creates the room if it does not exist. |
 | `{"t":"up","d":"<envelope>"}` | A Yjs update. Stored, then forwarded to the others. |
 | `{"t":"aw","d":"<envelope>"}` | A presence update (y-protocols awareness: name, colour, cursor). Forwarded, never stored. |
-| `{"t":"compact","upto":<int>,"d":"<envelope>"}` | Full document state at sequence `upto`, replacing every stored message up to it. |
+| `{"t":"compact","upto":<int>,"owner":"<O, base64url>","d":"<envelope>"}` | Owner only. Full document state at sequence `upto`, replacing every stored message up to it. Without a valid `O` the relay answers `NOT_OWNER` and keeps everything. |
 | `{"t":"stop","owner":"<b64url O>"}` | Owner only: delete the room. |
 
 ### 5.2 Relay to client
@@ -108,7 +108,9 @@ The client keeps two Yjs documents: the **local** document (what the person sees
 
 ### 5.4 Compaction
 
-When a room holds more than 200 messages since its last snapshot (`COLLAB_COMPACT_AFTER`), or uses more than half its quota plus 64 KB, the relay sends `compact?` to the connection that just wrote. When an update would exceed the quota, the relay refuses it (`QUOTA_EXCEEDED`, the change stays on the device) and asks for a snapshot. That client, if it has no unacknowledged update and decrypted every message, sends `compact` with the mirror's full state. The relay replaces stored messages up to `upto` with it. The relay cannot check a snapshot; a co-author could send a bad one, but a co-author can already erase the text (§ 3.3).
+When a room holds more than 200 messages since its last snapshot (`COLLAB_COMPACT_AFTER`), or uses more than half its quota plus 64 KB, the relay sends `compact?` to the owner's connections in the room (those whose `hello` carried the right `SHA-256(O)`), after a write and when the owner joins. When an update would exceed the quota, the relay refuses it (`QUOTA_EXCEEDED`, the change stays on the device) and asks the owner for a snapshot. The owner's client, if it has no unacknowledged update and decrypted every message, sends `compact` with the mirror's full state and `O`. The relay checks `SHA-256(O)`, as for `stop`, then replaces stored messages up to `upto` with it.
+
+Only the owner compacts because the relay cannot check a snapshot: a guest with the link could otherwise replace the stored history with an empty or unreadable one, and everyone who joins later would get nothing. A guest can still erase the text by editing it, but that is an ordinary Yjs change, merged and undoable like any other. While the owner is away, a busy room may reach its quota; guests then see "full" and keep their changes on their device until the owner opens the document again.
 
 ## 6. Relay
 
@@ -123,7 +125,10 @@ Limits (environment variables, defaults):
 | Stored bytes per room `COLLAB_ROOM_QUOTA_BYTES` | 10 MB |
 | Frame size `COLLAB_MAX_FRAME_BYTES` | 1 MiB |
 | People connected per room `COLLAB_MAX_PEERS` | 100 |
-| Rooms created per network per hour `COLLAB_CREATE_PER_HOUR` | 20 |
+| Rooms created per network (IPv4 address or IPv6 /64) per hour `COLLAB_CREATE_PER_HOUR` | 20 |
+| Rooms created per IPv6 /48 per hour `COLLAB_CREATE_PER_HOUR_48` | 60 |
+| Rooms created on the whole relay per hour `COLLAB_CREATE_GLOBAL_PER_HOUR` | 300 |
+| Free space on the data disk (`DATA_MIN_FREE_BYTES`, `DATA_MIN_FREE_PERCENT`): below it, no new room and updates get `QUOTA_EXCEEDED` | 2 GB and 10% |
 | Open connections per network `COLLAB_CONN_PER_IP` | 32 |
 | Frames per connection | 300 per 10 s |
 | Wrong proofs per (network, room) | 10 per 15 min (same limiter as the chain) |

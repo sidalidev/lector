@@ -1,10 +1,15 @@
 const { Router } = require('express')
 const crypto = require('crypto')
+const { cleIp } = require('../services/limiteurs')
 
 const router = Router()
 
 // All connected SSE clients (each is an Express response).
 const clients = new Set()
+// Open streams per IP key (IPv4 address or IPv6 /64), in memory only.
+const parIp = new Map()
+const MAX_TOTAL = 500
+const MAX_PAR_IP = 10
 
 // GET /v1/releases/stream: SSE feed of release events.
 // Public (no auth): the only thing pushed is "a new version is live", which is
@@ -16,15 +21,20 @@ router.get('/stream', (req, res) => {
     'Connection': 'keep-alive',
     'X-Accel-Buffering': 'no',  // disable proxy buffering
   })
+  // Public endpoint: without caps, opening connections in a loop would
+  // exhaust the process file descriptors, and one address could take every slot.
+  // A refused client gets an empty stream asking it to come back in a minute
+  // (EventSource reconnects on its own after a 200, not after an error status).
+  const ip = cleIp(req.ip)
+  const ouverts = parIp.get(ip) || 0
   res.flushHeaders?.()
-  // Public endpoint: without a cap, opening connections in a loop would
-  // exhaust the process file descriptors.
-  if (clients.size >= 500) {
-    res.write(`: server busy\n\n`)
+  if (clients.size >= MAX_TOTAL || ouverts >= MAX_PAR_IP) {
+    res.write(`retry: 60000\n: server busy\n\n`)
     return res.end()
   }
   res.write(`: connected ${new Date().toISOString()}\n\n`)
   clients.add(res)
+  parIp.set(ip, ouverts + 1)
 
   // Heartbeat every 25s to keep proxies happy
   const beat = setInterval(() => {
@@ -33,7 +43,10 @@ router.get('/stream', (req, res) => {
 
   req.on('close', () => {
     clearInterval(beat)
-    clients.delete(res)
+    if (!clients.delete(res)) return
+    const reste = (parIp.get(ip) || 1) - 1
+    if (reste > 0) parIp.set(ip, reste)
+    else parIp.delete(ip)
   })
 })
 

@@ -260,10 +260,12 @@ export class SalonCollab {
   }
 
   _compacter() {
-    if (this.incomplet || this.enAttente.length) return;
+    // Seul le propriétaire compacte : le relais refuse un instantané sans le secret O.
+    if (!this.secretProprietaire || this.incomplet || this.enAttente.length) return;
     const upto = this.seq;
     const etat = Y.encodeStateAsUpdate(this.miroir);
-    this._envoyer(async () => ({ t: "compact", upto, d: await chiffrerMessage(this.salon, NATURES.DOC, etat) }));
+    const owner = octetsVersBase64url(this.secretProprietaire);
+    this._envoyer(async () => ({ t: "compact", upto, owner, d: await chiffrerMessage(this.salon, NATURES.DOC, etat) }));
   }
 
   _fermee(code) {

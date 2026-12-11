@@ -342,6 +342,7 @@ const en = {
   'cloud.chain.err.CHAIN_PROOF_LIMITED': 'Too many refused attempts from this connection. Try again in a few minutes.',
   'cloud.chain.err.CHAIN_CREATE_LIMITED': 'Too many chains created from this connection. Try again in an hour.',
   'cloud.chain.err.CHAIN_CAPACITY': 'The server cannot take new chains for now. Try again later.',
+  'cloud.chain.err.SERVER_STORAGE_FULL': 'The server is almost out of space. Your notes stay on this device and sync again later.',
   'cloud.chain.err.CHAIN_READ_LIMITED': 'This chain was opened from too many different networks today, so new ones are paused for now. Your devices already in use keep syncing. Try again from here in a few hours.',
   'cloud.chain.err.HTTP_429': 'The server is getting too many requests from this connection. Try again in a few minutes.',
   'cloud.chain.err.CHAIN_ID_INVALID': 'Invalid chain identifier.',

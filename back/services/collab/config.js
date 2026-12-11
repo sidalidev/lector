@@ -12,7 +12,10 @@ function lireConfig(surcharges = {}) {
     // Taille d'une trame WebSocket (JSON, base64url compris).
     maxTrame: entierEnv('COLLAB_MAX_FRAME_BYTES', 1024 * 1024),
     maxPersonnes: entierEnv('COLLAB_MAX_PEERS', 100),
+    // Créations de salons par heure : par /64 (ou adresse IPv4), par /48 IPv6, en tout.
     creationsParHeure: entierEnv('COLLAB_CREATE_PER_HOUR', 20),
+    creationsParHeure48: entierEnv('COLLAB_CREATE_PER_HOUR_48', 60),
+    creationsGlobalesParHeure: entierEnv('COLLAB_CREATE_GLOBAL_PER_HOUR', 300),
     connexionsParIp: entierEnv('COLLAB_CONN_PER_IP', 32),
     maxSalons: entierEnv('COLLAB_MAX_ROOMS', 10000),
     dureeInactiviteMs: entierEnv('COLLAB_INACTIVE_DAYS', 90) * JOUR_MS,

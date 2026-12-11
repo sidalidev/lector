@@ -9,7 +9,8 @@
 
 const { WebSocketServer } = require('ws')
 const { sha256Hex, egalTempsConstant, prefixe, resumeErreur, sousVerrou } = require('../chaine')
-const { preuves, cleIp, clePreuve } = require('../limiteurs')
+const { preuves, cleIp, cleIp48, clePreuve } = require('../limiteurs')
+const { disquePresquePlein } = require('../disque')
 const { lireConfig } = require('./config')
 
 const CHEMIN = '/v1/collab'
@@ -56,19 +57,42 @@ function adresseClient(req, confianceProxy) {
 /** Compteur à fenêtre glissante par clé (créations de salons par réseau). */
 function compteurFenetre(max, fenetreMs, actif) {
   const coups = new Map()
+  const recents = (cle) => {
+    const t = Date.now()
+    const liste = (coups.get(cle) || []).filter((x) => t - x < fenetreMs)
+    if (liste.length) coups.set(cle, liste)
+    else coups.delete(cle)
+    return liste
+  }
   return {
-    accepter(cle) {
-      if (!actif) return true
-      const t = Date.now()
-      const liste = (coups.get(cle) || []).filter((x) => t - x < fenetreMs)
-      if (liste.length >= max) {
-        coups.set(cle, liste)
-        return false
-      }
-      liste.push(t)
+    estLimite: (cle) => actif && recents(cle).length >= max,
+    compter(cle) {
+      if (!actif) return
+      const liste = recents(cle)
+      liste.push(Date.now())
       coups.delete(cle)
       coups.set(cle, liste)
       while (coups.size > 10000) coups.delete(coups.keys().next().value)
+    },
+  }
+}
+
+/**
+ * Créations de salons : par /64 (ou adresse IPv4), par /48 et en tout. Une
+ * création passe si aucune des trois limites n'est atteinte, et compte dans les trois.
+ */
+function limiteurCreations(config) {
+  const parIp = compteurFenetre(config.creationsParHeure, HEURE_MS, config.limitesActives)
+  const parReseau = compteurFenetre(config.creationsParHeure48, HEURE_MS, config.limitesActives)
+  const global = compteurFenetre(config.creationsGlobalesParHeure, HEURE_MS, config.limitesActives)
+  return {
+    accepter(ip) {
+      const a = cleIp(ip)
+      const b = cleIp48(ip)
+      if (parIp.estLimite(a) || parReseau.estLimite(b) || global.estLimite('*')) return false
+      parIp.compter(a)
+      parReseau.compter(b)
+      global.compter('*')
       return true
     },
   }
@@ -86,7 +110,7 @@ function creerRelais({ stockage, config: surcharges = {}, confianceProxy = false
   const wss = new WebSocketServer({ noServer: true, maxPayload: config.maxTrame, perMessageDeflate: false })
   const salons = new Map() // id → Set des connexions authentifiées
   const parIp = new Map() // cleIp → connexions ouvertes
-  const creations = compteurFenetre(config.creationsParHeure, HEURE_MS, config.limitesActives)
+  const creations = limiteurCreations(config)
   const tailleMaxD = Math.ceil((config.maxTrame * 4) / 3)
 
   const envoyer = (ws, trame) => {
@@ -104,6 +128,12 @@ function creerRelais({ stockage, config: surcharges = {}, confianceProxy = false
   }
   const diffuser = (id, sauf, trame) => {
     for (const autre of salons.get(id) || []) if (autre !== sauf) envoyer(autre, trame)
+  }
+  // Journal trop long : seul le propriétaire peut le remplacer par un instantané.
+  const aCompacter = (salon) =>
+    salon.lastSeq - salon.baseSeq > config.compacterApres || salon.bytesUsed > config.quotaOctets / 2 + config.margeCompactage
+  const demanderCompactage = (id) => {
+    for (const ws of salons.get(id) || []) if (ws._lectorEtat?.proprietaire) envoyer(ws, { t: 'compact?' })
   }
 
   async function toucher(etat) {
@@ -134,7 +164,8 @@ function creerRelais({ stockage, config: surcharges = {}, confianceProxy = false
         // Seul le propriétaire (owner présent) crée un salon. Un invité reçoit « inconnu ».
         if (!owner) return fermer(ws, FERMETURES.INCONNU)
         if ((await stockage.compterSalons()) >= config.maxSalons) return fermer(ws, FERMETURES.PLEIN)
-        if (!creations.accepter(cleIp(etat.ip))) return fermer(ws, FERMETURES.LIMITE)
+        if (await disquePresquePlein()) return fermer(ws, FERMETURES.PLEIN)
+        if (!creations.accepter(etat.ip)) return fermer(ws, FERMETURES.LIMITE)
         salon = await stockage.creerSalon({ id, proofHash, ownerHash: owner })
         if (!salon) return fermer(ws, FERMETURES.INCONNU)
         console.log(`[collab] room ${prefixe(id)} created`)
@@ -142,6 +173,9 @@ function creerRelais({ stockage, config: surcharges = {}, confianceProxy = false
         if (config.limitesActives) preuves.compter(cle)
         return fermer(ws, FERMETURES.PREUVE)
       }
+      // Sert seulement à savoir à qui demander un instantané : le compactage
+      // lui-même exige le secret O, comme l'arrêt.
+      etat.proprietaire = owner !== undefined && egalTempsConstant(salon.ownerHash, String(owner))
       const presents = salons.get(id) || new Set()
       if (presents.size >= config.maxPersonnes) return fermer(ws, FERMETURES.LIMITE)
       if (ws.readyState !== 1) return
@@ -156,6 +190,7 @@ function creerRelais({ stockage, config: surcharges = {}, confianceProxy = false
         entries: entrees.map((e) => ({ s: e.s, d: Buffer.from(e.d).toString('base64url') })),
         peers: presents.size - 1,
       })
+      if (etat.proprietaire && aCompacter(salon)) envoyer(ws, { t: 'compact?' })
       await toucher(etat)
     })
   }
@@ -171,7 +206,13 @@ function creerRelais({ stockage, config: surcharges = {}, confianceProxy = false
       etat.salon = salon
       if (salon.bytesUsed + octets.length > config.quotaOctets) {
         envoyer(ws, { t: 'error', code: 'QUOTA_EXCEEDED' })
-        envoyer(ws, { t: 'compact?' })
+        demanderCompactage(etat.id)
+        return
+      }
+      // Disque du serveur presque plein : même réponse qu'un salon plein, la
+      // modification reste sur l'appareil.
+      if (await disquePresquePlein()) {
+        envoyer(ws, { t: 'error', code: 'QUOTA_EXCEEDED', reason: 'SERVER_STORAGE_FULL' })
         return
       }
       const s = salon.lastSeq + 1
@@ -181,20 +222,27 @@ function creerRelais({ stockage, config: surcharges = {}, confianceProxy = false
       envoyer(ws, { t: 'ack', s })
       diffuser(etat.id, ws, { t: 'up', s, d })
       await toucher(etat)
-      // Journal trop long : l'auteur de ce message est prié d'envoyer un instantané.
-      const messages = s - salon.baseSeq
-      if (messages > config.compacterApres || salon.bytesUsed > config.quotaOctets / 2 + config.margeCompactage) {
-        envoyer(ws, { t: 'compact?' })
-      }
+      // Journal trop long : le propriétaire, s'il est là, est prié d'envoyer un instantané.
+      if (aCompacter(salon)) demanderCompactage(etat.id)
     })
   }
 
+  // Un instantané remplace tout le journal jusqu'à `upto` et le relais ne peut
+  // pas le vérifier : seul le propriétaire (secret O) compacte. Un invité qui
+  // a le lien ne peut donc pas effacer l'historique gardé par le relais.
   async function compacter(ws, etat, trame) {
     const octets = decoderEnveloppe(trame.d, tailleMaxD)
     if (!octets || !Number.isInteger(trame.upto)) return fermer(ws, FERMETURES.TRAME)
+    const secret = trame.owner === undefined ? null : decoderOctets(trame.owner, 32)
+    if (trame.owner !== undefined && !secret) return fermer(ws, FERMETURES.TRAME)
     await sousVerrou(`collab:${etat.id}`, async () => {
       const salon = await stockage.lireSalon(etat.id)
       if (!salon) return fermer(ws, FERMETURES.INCONNU)
+      if (!secret || !egalTempsConstant(salon.ownerHash, sha256Hex(secret))) {
+        if (secret && config.limitesActives) preuves.compter(clePreuve(etat.ip, etat.id))
+        envoyer(ws, { t: 'error', code: 'NOT_OWNER' })
+        return
+      }
       // Rien à gagner, ou un numéro qui n'existe pas : ignoré.
       if (trame.upto <= salon.baseSeq || trame.upto > salon.lastSeq) return
       await stockage.compacter(etat.id, trame.upto, octets)
@@ -261,7 +309,8 @@ function creerRelais({ stockage, config: surcharges = {}, confianceProxy = false
     if (config.limitesActives && ouvertes > config.connexionsParIp) return fermer(ws, FERMETURES.LIMITE)
     parIp.set(cle, ouvertes)
 
-    const etat = { ip, id: null, salon: null, hello: false, trames: [], file: Promise.resolve() }
+    const etat = { ip, id: null, salon: null, hello: false, proprietaire: false, trames: [], file: Promise.resolve() }
+    ws._lectorEtat = etat
     etat.minuterieHello = setTimeout(() => {
       if (!etat.id) fermer(ws, FERMETURES.DELAI)
     }, config.delaiHelloMs)
