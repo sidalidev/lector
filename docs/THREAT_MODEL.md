@@ -10,7 +10,7 @@ Related documents: the privacy policy (`PRIVACY.md`), the record of server data 
 - Sync uses a **sync chain**: a 128-bit secret drawn on one of your devices, written as 12 words (BIP39). All keys are derived from it on the device. The relay stores only blocks it cannot decrypt.
 - **Protected**: the content, titles, file names and folder paths of the Markdown files you sync, against the relay, its host and anyone who gets a copy of its disk or backups.
 - **Not protected**: the documents on your device (they are plain files, not encrypted at rest by Lector), the metadata the relay sees (chain identifier, sizes, times, IP address of each request), and a device that is already compromised.
-- On the web, the app is downloaded from the server at every visit: you trust that server each time. The desktop and mobile apps are the trusted clients.
+- On the web, the app is downloaded from the server at every visit: you trust that server each time. **In the browser, end-to-end encryption holds only against a passive server**, one that stores and relays blocks but serves honest code. A compromised or coerced server could send modified JavaScript that reads your notes and your 12 words and sends them away (§ 4.3). For high-trust use, use the desktop app or the signed Android and iOS builds: their code ships inside the signed app.
 
 ## 2. What Lector has to protect
 
@@ -69,9 +69,15 @@ Sizes are not padded and identifiers do not rotate. Rotating identifiers and pad
 
 ### 4.3 The web client trusts the server at every load
 
-The web app at `lector.dockerbop.fr/app/` is HTML and JavaScript served by the same operator that runs the relay. A modified bundle could read the documents you open, or use the chain keys stored in the page. Nothing in the browser can detect that. There is no subresource integrity and no published bundle hash yet.
+The web app at `lector.sidali.dev` (also `lector.dockerbop.fr`), installed as a PWA or not, and every shared document page (`/d/<room>`) are HTML and JavaScript served by the same operator that runs the relay. The end-to-end encryption of the web app therefore protects you only against a **passive** server: one that stores and relays what it receives but serves the published code. An **active** server (compromised, or forced to by a court order) could serve a modified bundle that:
 
-Use the desktop or mobile apps when this matters to you. Their code is fixed at install time and changes only through signed updates (§ 4.6). The web app is a convenience.
+- reads every note you open, and the text of shared documents with their keys;
+- captures your 12 words when you type them to join a chain, or while they are still kept on the device after a new chain is created, and sends them away;
+- uses the chain keys stored in the page, which are non-exportable but usable by any code running there.
+
+Nothing in the browser can detect this. There is no subresource integrity and no published bundle hash yet. The rest of this document assumes an honest web bundle when it says the relay cannot read content or obtain `S`.
+
+For high-trust use, use the desktop app or the signed mobile builds. The desktop app runs the code embedded in the signed app, never code from the server (macOS since 2.3.1). The Android app runs the bundle shipped inside its signed APK; iOS runs a web bundle that is installed only with a valid Ed25519 signature (§ 4.6). Their code changes only through signed updates. The web app is a convenience.
 
 ### 4.4 A compromised device
 
@@ -95,7 +101,7 @@ The signing keys are held by the developer. Reproducible builds and signed build
 
 ### 4.7 Content loaded by a document
 
-A document can point to remote images or embedded videos (YouTube, Vimeo, Rumble). When the document is shown, these are fetched from the third party, which sees your IP address. The HTML of documents is sanitized and scripts never run in the app's origin.
+A document can point to remote images or embedded videos (YouTube, Vimeo, Rumble). When one of your own notes is shown, these are fetched from the third party, which sees your IP address. In a shared document (`/d/`), written by other people, a remote image is shown as a button and loads only when you click it, so the author cannot learn your IP address by pointing an image at their own server. Images load only over `https:` (the Content Security Policy refuses `http:`). The HTML of documents is sanitized and scripts never run in the app's origin.
 
 ### 4.8 Server backups
 
@@ -119,7 +125,7 @@ Not protected: everyone who has the link is a full co-author (read, write, erase
 
 | Adversary | Can | Cannot |
 |---|---|---|
-| Relay operator, hosting provider, intruder on the server, holder of a backup | See the metadata of § 4.2; link an IP address to a chain while proxy logs exist; delete, hide, refuse or roll back blocks; serve a modified web app (§ 4.3) | Read content, paths or titles; forge or alter a block undetected; obtain `S`; make a client delete a local file |
+| Relay operator, hosting provider, intruder on the server, holder of a backup | See the metadata of § 4.2; link an IP address to a chain while proxy logs exist; delete, hide, refuse or roll back blocks; serve a modified web app (§ 4.3), which can read the notes and the 12 words of anyone using the web app | Read content, paths or titles, or obtain `S`, from desktop and signed mobile clients; forge or alter a block undetected; make a client delete a local file |
 | Network observer (Wi-Fi, ISP) | See that you talk to `lector.dockerbop.fr`, when and how much (TLS hides the rest) | Read headers, the proof or the blocks, unless TLS itself is broken |
 | Someone who knows a chain identifier only | Learn whether that chain exists (404 or 403); nothing else, and wrong proofs never lock out the owner | Read, write or learn the size of the chain |
 | Someone who has the proof only | Write, delete or erase the chain | Read anything |
@@ -145,7 +151,8 @@ Consequences:
 
 Lector has no accounts, so the relay cannot know who stores what, and it cannot read what is stored. The design limits what an abuser gets:
 
-- **Small quota**: 20 MB per chain, 512 KB of plaintext per document, 5,000 documents. Creation is limited to 5 chains per IP address per hour (a /64 for IPv6), and the server holds 10,000 chains at most.
+- **Small quota**: 20 MB per chain, 512 KB of plaintext per document, 5,000 documents. Creation is limited to 5 chains per IP address per hour (a /64 for IPv6), 20 per IPv6 /48 per hour, and 100 per hour in total, so no block of addresses can fill the server quickly; the server holds 10,000 chains at most. Shared documents follow the same pattern (20 per /64, 60 per /48 and 300 in total per hour, 10,000 at most). These counters live in memory only.
+- **Disk guard**: when the data disk has less than 2 GB or 10% free, the relay refuses new chains, new shared documents and writes that would grow the data (`503 SERVER_STORAGE_FULL`); clients keep the change and retry later (`back/services/disque.js`).
 - **Text only**: clients send only Markdown. The relay rejects blocks that do not look encrypted (wrong version byte, valid UTF-8 or low entropy), as a guard against buggy clients.
 - **No public link**: no route serves a block without the chain's proof. There is no share URL, no directory and no search. Content in a chain is visible only to people who hold its 12 words.
 - **No sharing ring**: a chain is meant for the devices of one person, which read from a handful of networks a day (a computer, a phone whose address changes on mobile data, the Wi-Fi of a workplace). For each chain the relay counts, in memory only, the distinct networks that read from it over a sliding 24-hour window. A network is the address prefix (/24 for IPv4, /48 for IPv6), kept only as a salted HMAC-SHA256 hash; the random salt is replaced every 24 hours, after which a hash no longer links to any network. Only requests with the right proof are counted, so nobody can use up a chain's budget without its 12 words. Beyond 40 distinct networks (a phone that stays connected changes networks often) in 24 hours, reads from a new network get `429 CHAIN_READ_LIMITED`; networks already seen keep working. Nothing of this is written to disk or to the logs, and a restart forgets it (`back/services/reseauxLecteurs.js`, threshold `CHAIN_READ_NETWORKS_MAX`). Handing the 12 words to strangers therefore stops working after a few dozen of them, while the 20 MB quota and 512 KB per document stay sized for one person's notes.

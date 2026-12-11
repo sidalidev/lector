@@ -48,7 +48,7 @@ Out of scope, because it is the design and is documented:
 - the relay hiding a document, refusing a write or serving an older version of a block: there is no authenticated manifest against rollback yet;
 - **the local vault is not encrypted at rest**: documents are plain Markdown files on the device, readable by anyone or any program with access to that disk or that browser profile;
 - on the web and in the mobile web views, a script running in the page could use the chain keys in place (they are not exportable); Lector's Content Security Policy and document sanitizing exist to prevent that script from running ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), section 4.7), and a way around them is in scope;
-- the web app at lector.dockerbop.fr/app/ is served by Lector's server on each visit, so it trusts that server for its code; the desktop and mobile apps do not;
+- the web app at lector.sidali.dev (and every shared document page, /d/) is served by Lector's server on each visit, so it trusts that server for its code: in the browser, end-to-end encryption holds only against a passive server, and a compromised server could serve code that reads the notes and the 12 words ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), section 4.3). For high-trust use, use the desktop app or the signed mobile builds, which do not load their code from the server;
 - someone who already holds the 12 words, or a compromised device;
 - someone who holds the invitation link of a shared document: they are a co-author by design (read, write, erase);
 - denial of service by the relay operator, and volumetric attacks on the server.

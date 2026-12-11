@@ -10,6 +10,7 @@ Lector is a free Markdown editor made by Sid (https://sidali.dev). This page say
 - Sync is end-to-end encrypted: our server stores blocks it cannot read.
 - Writing together is end-to-end encrypted too: only people with the link can read the document.
 - Your documents are **not** encrypted on your device by Lector. Your system protects them like any other file.
+- **The web app is code our server sends at each visit.** End-to-end encryption in the browser protects you from a server that only stores your blocks. It cannot protect you from a server that is hacked or forced to send modified code: that code could read your notes and your 12 words. For sensitive notes, use the desktop app or the Android or iOS app, whose code is signed and ships inside the app.
 
 ## Sync
 
@@ -61,13 +62,13 @@ Only when you use them, directly from your device, never through our server:
 | Feature | Goes to | What they get |
 |---|---|---|
 | A video embedded in a document | YouTube, Vimeo or Rumble | Your IP address and the video. |
-| An image in a document that points to another website | That website | Your IP address and the image. |
+| An image in a document that points to another website (in a shared document, only after you click it) | That website | Your IP address and the image. |
 | "Search the web" (desktop menu) | Google, in your browser | The selected text. |
 
 ## Updates
 
 - Desktop and iOS apps ask `lector.sidali.dev` (also reachable as `lector.dockerbop.fr`) for updates. The Android app asks GitHub (`github.com`). These requests carry no identifier.
-- The web app is downloaded from our server at each visit.
+- The web app is downloaded from our server at each visit, so it is only as trustworthy as that server at that moment (see "The short version"). The desktop and mobile apps run the code inside the signed app.
 
 ## The website
 
