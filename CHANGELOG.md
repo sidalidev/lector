@@ -10,6 +10,7 @@
 - The file list no longer says "No .md files" while your notes are still loading, or when the network failed: it waits and tries again.
 - Print the open note (Tools, the command palette or Cmd+Option+P). The whole note prints, on as many pages as it needs, at a size made for paper and across the full width of the sheet. A title stays with the text that follows it, a table row is never cut in two, and numbered lists keep their numbers.
 - Tables no longer cut a word in two when a column is narrow.
+- Booklet: command palette, Booklet preview. See the open note as a small A5 book (cover, chapters starting on the right, page numbers in the outer corners), watch it print, fold and staple, then flip through it. Print booklet sends the sheets in booklet order (A4 landscape, two pages per side): print two-sided, flip on the short edge, actual size, then fold the sheets together and staple the fold.
 
 ## 2.3.1 (2026-12-03)
 

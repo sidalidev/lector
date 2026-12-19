@@ -20,6 +20,9 @@ export function ligneEnHaut() { return courant?.ligneEnHaut() ?? null }
 /** Dessine toute la note (avant une impression). Renvoie la fonction qui rétablit l'affichage normal. */
 export function toutAfficher() { return courant?.toutAfficher?.() ?? (() => {}) }
 
+/** Texte (markdown) de la note ouverte. */
+export function lireTexte() { return courant?.texte?.() ?? '' }
+
 /** Fait défiler jusqu'à la position `pos` du texte (curseur d'un co-auteur). */
 export function allerAPosition(pos) { courant?.allerAPosition(pos) }
 

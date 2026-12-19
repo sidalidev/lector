@@ -1,0 +1,80 @@
+.lv-fond{position:fixed;inset:0;z-index:2000;background:rgba(20,17,13,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;user-select:none}
+.lv-fermer{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;border:0;background:#ffffff1a;color:#F7F1E8;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.lv-echelle{position:relative;width:1118px;height:800px;transform-origin:top left}
+.lv-scene{perspective:3200px;width:100%;height:100%}
+.lv-livre{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.4,.1,.2,1)}
+.lv-feuille{position:absolute;left:50%;top:0;width:559px;height:794px;transform-origin:left center;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.45,.05,.25,1);cursor:pointer}
+.lv-feuille.tournee{transform:rotateY(-180deg)}
+.lv-face{position:absolute;inset:0;backface-visibility:hidden;background:#fff;overflow:hidden;box-shadow:0 2px 14px #0008}
+.lv-face.arriere{transform:rotateY(180deg)}
+.lv-face::after{content:"";position:absolute;inset:0;pointer-events:none}
+.lv-face.avant::after{background:linear-gradient(90deg,#0003,#0000 7%)}
+.lv-face.arriere::after{background:linear-gradient(270deg,#0003,#0000 7%)}
+.lv-page{position:relative;width:559px;height:794px;box-sizing:border-box;background:#fff;color:#111;font:14px/1.5 Georgia,'Times New Roman',serif}
+.lv-couv{display:flex;align-items:center;justify-content:center;text-align:center;padding:0 60px}
+.lv-couv h1{font-size:34px;margin:0}
+.lv-fenetre{overflow:hidden;position:relative}
+.lv-titre-courant{position:absolute;top:34px;font-size:12px;font-style:italic;color:#444;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-titre-courant.gauche{left:45px}.lv-titre-courant.droite{right:45px}
+.lv-numero{position:absolute;bottom:32px;font-size:15px}
+.lv-numero.gauche{left:45px}.lv-numero.droite{right:45px}
+/* La note mise en colonnes : une colonne = une page. */
+.lv-flux{column-width:446px;column-gap:0;column-fill:auto;text-align:justify;hyphens:auto;overflow:visible;position:relative}
+.lv-mesure{position:fixed;left:-99999px;top:0;visibility:hidden;font:14px/1.5 Georgia,serif}
+.lv-flux h1{break-before:column;font-size:26px;margin:60px 0 24px;line-height:1.2}
+.lv-flux h2{font-size:19px;margin:22px 0 8px;break-after:avoid}.lv-flux h3,.lv-flux h4{font-size:15px;margin:16px 0 6px;break-after:avoid}
+.lv-flux p{margin:0 0 8px;orphans:3;widows:3}
+.lv-flux ul,.lv-flux ol{margin:0 0 8px;padding-left:22px}
+.lv-flux blockquote{margin:8px 0;padding-left:12px;border-left:3px solid #bbb;color:#444}
+.lv-flux pre,.lv-flux code{font:11.5px/1.4 ui-monospace,Menlo,monospace;background:#f2f2f2}
+.lv-flux pre{padding:8px;white-space:pre-wrap;break-inside:avoid}
+.lv-flux table{border-collapse:collapse;font-size:12px;margin:8px 0;break-inside:avoid;width:100%}
+.lv-flux th,.lv-flux td{border:1px solid #bbb;padding:3px 6px;overflow-wrap:break-word}
+.lv-flux img{max-width:100%;break-inside:avoid}
+.lv-vide{break-before:column;height:100%}
+.lv-barre{margin-top:18px;display:flex;gap:18px;align-items:center;color:#F7F1E8;font:14px system-ui}
+.lv-barre button{width:44px;height:44px;border-radius:50%;border:0;background:#E9A23B;color:#1D1A16;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.lv-barre button:disabled{opacity:.3;cursor:default}
+.lv-info{min-width:150px;text-align:center}
+.lv-sous{margin-top:8px;color:#F7F1E8;opacity:.5;font:12px system-ui}
+
+
+.lv-legende{position:absolute;top:22px;left:0;right:0;text-align:center;color:#F7F1E8;font:16px system-ui;min-height:24px}
+.lv-plateau{position:relative;width:100%;height:100%;perspective:3200px;overflow:hidden}
+.lv-pile{position:absolute;left:50%;top:300px;width:0;height:0;transform-origin:0 0;transform-style:preserve-3d;transition:transform 1.4s cubic-bezier(.45,.05,.25,1)}
+.lv-pile.leve{animation:lv-leve 1s ease}
+@keyframes lv-leve{50%{margin-top:-40px}}
+.lv-sh{position:absolute;left:-559px;top:0;width:1118px;height:794px;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.45,.05,.25,1)}
+.lv-demi{position:absolute;top:0;width:559px;height:794px;transform-style:preserve-3d;transition:transform 1.3s cubic-bezier(.45,.05,.25,1)}
+.lv-demi.gauche{left:0;transform-origin:right center}.lv-demi.droite{left:559px}
+.lv-demi.gauche .lv-face.avant::after{background:linear-gradient(270deg,#0003,#0000 7%)}
+.lv-demi.gauche .lv-face.arriere::after{background:linear-gradient(90deg,#0003,#0000 7%)}
+.lv-demi.droite .lv-face.arriere::after{background:linear-gradient(270deg,#0003,#0000 7%)}
+.lv-imprimante{position:absolute;left:50%;top:0;width:820px;margin-left:-410px;height:320px;z-index:5;transition:opacity .6s;pointer-events:none}
+.lv-imp-haut{position:absolute;left:90px;right:90px;top:0;height:90px;background:#d9d4cc;border-radius:12px 12px 0 0;box-shadow:inset 0 -10px 0 #c4beb4}
+.lv-imp-corps{position:absolute;left:0;right:0;top:80px;height:240px;background:linear-gradient(#4a4540,#2c2926);border-radius:22px;color:#F7F1E8;font:600 18px system-ui;padding:24px 34px;display:flex;gap:12px;align-items:center;box-shadow:0 14px 30px #0008}
+.lv-led{width:12px;height:12px;border-radius:50%;background:#E9A23B;box-shadow:0 0 10px #E9A23B}
+.lv-imp-fente{position:absolute;left:60px;right:60px;top:292px;height:16px;background:#0c0b0a;border-radius:8px}
+.lv-agrafe{position:absolute;left:274px;width:34px;height:5px;background:#c9ccd1;border-radius:2px;box-shadow:0 1px 2px #0008;transition:opacity .15s;z-index:9}
+.lv-agrafeuse{position:absolute;width:150px;height:60px;margin-top:-28px;background:#2c2926;border-radius:12px;transition:top .5s ease,left .6s ease,opacity .3s,transform .12s;z-index:10;box-shadow:0 8px 18px #0008}
+.lv-agrafeuse i{position:absolute;left:8px;right:8px;top:8px;height:8px;border-radius:4px;background:#E9A23B}
+.lv-entree{animation:lv-fondu .6s ease}
+@keyframes lv-fondu{from{opacity:0}to{opacity:1}}
+.lv-barre .lv-texte{width:auto;height:auto;padding:10px 20px;border-radius:99px;font:600 14px system-ui;background:#ffffff1a;color:#F7F1E8}
+
+.lv-bonhomme{position:absolute;inset:0;width:1118px;height:800px;pointer-events:none;transition:opacity .8s;z-index:20}
+.lv-secoue{animation:lv-secoue .5s ease-in-out infinite alternate}
+@keyframes lv-secoue{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
+
+.lv-barre .lv-imprimer{width:auto;height:auto;padding:10px 20px;border-radius:99px;font:600 14px system-ui;gap:8px}
+/* Impression : seules les feuilles du livret sortent, en A4 paysage. */
+.lv-impr{display:none}
+@page livret{size:A4 landscape;margin:0}
+@media print{
+  body.lv-imprime #root{display:none !important}
+  body.lv-imprime{background:#fff !important}
+  .lv-impr{display:block;page:livret}
+  .lv-impr-face{width:297mm;height:208mm;overflow:hidden;display:flex;justify-content:center;break-after:page;break-inside:avoid}
+  .lv-impr-face:last-child{break-after:auto}
+  .lv-impr .lv-page{flex:none;height:208mm;overflow:hidden}
+}

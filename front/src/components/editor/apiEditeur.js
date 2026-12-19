@@ -102,6 +102,8 @@ export function creerApi(view) {
       }
     },
 
+    texte() { return view.state.doc.toString() },
+
     allerAPosition(pos) {
       const p = Math.max(0, Math.min(pos, view.state.doc.length))
       view.dispatch({ effects: EditorView.scrollIntoView(p, { y: 'center' }) })

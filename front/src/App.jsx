@@ -15,7 +15,7 @@ import { vueAujourdhui } from './services/taches/taches.js'
 import { haptique } from './services/haptique'
 import { sonsActifs, reglerSons, prechargerSons } from './services/sons'
 import { messageChaine } from './utils/messagesErreur'
-import { allerALigne, ecrireALaFin, remplacerTexte, toutAfficher } from './services/editeurCourant'
+import { allerALigne, ecrireALaFin, remplacerTexte, toutAfficher, lireTexte } from './services/editeurCourant'
 import { prechargerEditeur } from './services/prechargement'
 import './App.css';
 
@@ -30,6 +30,7 @@ const ReadingRuler = lazy(() => import('./components/ReadingRuler'));
 
 // Chargés uniquement quand utilisés
 const SearchBar = lazy(() => import('./components/SearchBar'));
+const LivretSimulation = lazy(() => import('./components/LivretSimulation'));
 const CommandPalette = lazy(() => import('./components/CommandPalette'));
 const GlobalSearch = lazy(() => import('./components/GlobalSearch'));
 const ChaineSync = lazy(() => import('./components/ChaineSync'));
@@ -113,6 +114,7 @@ function App() {
   const [showShare, setShowShare] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
+  const [livret, setLivret] = useState(null);
   const [showCloudPanel, setShowCloudPanel] = useState(false);
   // Pourquoi l'écran Synchronisation s'ouvre tout seul (CHAIN_UNKNOWN, NO_CHAIN)
   const [cloudPanelReason, setCloudPanelReason] = useState(null);
@@ -1167,6 +1169,7 @@ function App() {
                 case 'ruler': setShowRuler(prev => !prev); break;
                 case 'sounds': basculerSons(); break;
                 case 'print': if (currentDoc) printDocument(); break;
+                case 'booklet': if (currentDoc) setLivret({ texte: lireTexte(), nom: String(currentDoc.name || currentDoc.path || '').split('/').pop().replace(/\.md$/i, '') }); break;
               }
             }}
           />
@@ -1191,6 +1194,7 @@ function App() {
       )}
 
       {/* À propos */}
+      {livret && <Suspense fallback={null}><LivretSimulation texte={livret.texte} nom={livret.nom} onClose={() => setLivret(null)} /></Suspense>}
       {showAbout && <Suspense fallback={null}><AboutPanel onClose={() => setShowAbout(false)} /></Suspense>}
 
       {/* Synchronisation */}
