@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -208,6 +208,7 @@ function Simulation({ mise, onClose }) {
   const [tournees, setTournees] = useState(0)
   const [petit, setPetit] = useState(false)
   const [imprime, setImprime] = useState(false)
+  const saute = useRef(false)
 
   useEffect(() => {
     const maj = () => setEchelle(Math.min((window.innerWidth * 0.92) / (PAGE_W * 2), (window.innerHeight - 200) / 800, 1.3))
@@ -220,7 +221,9 @@ function Simulation({ mise, onClose }) {
   // pile, on la plie en deux, on agrafe sur le pli, puis on feuillette.
   useEffect(() => {
     const T = []
-    const at = (ms, fn) => T.push(setTimeout(fn, ms))
+    saute.current = false
+    // « Skip » arrête le film : les étapes encore prévues ne s'appliquent plus.
+    const at = (ms, fn) => T.push(setTimeout(() => { if (!saute.current) fn() }, ms))
     const mettre = (k, ph) => setPhases((p) => p.map((v, i) => (i === k ? ph : v)))
     setEtape('impression'); setPhases(Array(S).fill('attente')); setPlie(false); setAgr(0); setTournees(0); setPetit(false)
     setLegende(t('booklet.step.start'))
@@ -339,7 +342,7 @@ function Simulation({ mise, onClose }) {
       </div>
       <div className="lv-barre">
         {!livre ? (
-          <button className="lv-texte" onClick={() => { setPetit(false); setEtape('livre'); setPhases(Array(S).fill('plat')); setLegende(t('booklet.step.done')) }}>{t('booklet.skip')}</button>
+          <button className="lv-texte" onClick={() => { saute.current = true; setPetit(false); setEtape('livre'); setPhases(Array(S).fill('plat')); setLegende(t('booklet.step.done')) }}>{t('booklet.skip')}</button>
         ) : (
           <>
             <button onClick={() => aller(tournees - 1)} disabled={tournees === 0} aria-label={t('booklet.prev')}><ChevronLeft size={20} /></button>
@@ -350,7 +353,7 @@ function Simulation({ mise, onClose }) {
           </>
         )}
       </div>
-      <div className="lv-sous">{t('booklet.sheets', { pages: pages.length, sheets: S })}{livre ? ` · ${t('booklet.printHint')}` : ''}</div>
+      <div className="lv-sous">{t('booklet.sheets', { pages: pages.length, sheets: S })}{livre ? ` · ${t(window.lectorDesktop ? 'booklet.printHintMac' : 'booklet.printHint')}` : ''}</div>
       {imprime && <Impression pages={pages} html={html} nom={nom} />}
     </div>
   )

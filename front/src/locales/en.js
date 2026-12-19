@@ -125,6 +125,7 @@ const en = {
   'booklet.tool': 'Booklet',
   'booklet.print': 'Print booklet',
   'booklet.printHint': 'two-sided, flip on the short edge, actual size',
+  'booklet.printHintMac': 'in the print window, set Double-sided to On (Short Edge)',
   'booklet.skip': 'Skip',
   'booklet.replay': 'Replay',
   'booklet.step.start': 'Printing in duplex: both sides of each sheet',

@@ -388,7 +388,7 @@ ipcMain.handle('bureau:imprimer-livret', (event) => {
   if (!depuisInterface(event)) return refus
   return new Promise((resolve) => {
     event.sender.print(
-      { silent: false, printBackground: true, landscape: true, pageSize: 'A4', duplexMode: 'shortEdge', margins: { marginType: 'none' } },
+      { silent: false, color: true, printBackground: true, landscape: true, pageSize: 'A4', duplexMode: 'shortEdge', margins: { marginType: 'none' } },
       (ok, raison) => {
         debugLog('Booklet print: ' + (ok ? 'sent' : raison))
         resolve(ok ? { ok: true } : { ok: false, code: String(raison || '') })
