@@ -44,28 +44,30 @@ function paginer(texte) {
     }
     const nb = Math.max(1, Math.ceil((m.scrollWidth - 1) / FLUX_W))
     const chapitres = [...m.querySelectorAll('h1')].map((h) => ({ page: page(h), titre: h.textContent }))
-    return { html: m.innerHTML, nb, chapitres }
+    const titre = (m.querySelector('h1')?.textContent || '').trim()
+    return { html: m.innerHTML, nb, chapitres, titre }
   } finally {
     m.remove()
   }
 }
 
 function construirePages(texte, nom) {
-  const { html, nb, chapitres } = paginer(texte)
+  const { html, nb, chapitres, titre } = paginer(texte)
   const pages = [{ type: 'couverture' }, { type: 'vide' }]
   for (let k = 0; k < nb; k++) {
     const chap = [...chapitres].filter((c) => c.page <= k).pop()
     pages.push({ type: 'texte', k, chapitre: chap?.titre || '' })
   }
   while (pages.length % 4) pages.push({ type: 'vide' })
-  return { pages, html }
+  // La couverture et le titre courant prennent le premier titre de la note, sinon le nom du fichier.
+  return { pages, html, titre: titre || nom }
 }
 
 function Page({ numero, page, html, nom }) {
   const droite = numero % 2 === 1
   const marges = { paddingTop: M_HAUT, paddingBottom: M_BAS, paddingLeft: droite ? M_INT : M_EXT, paddingRight: droite ? M_EXT : M_INT }
   if (page.type === 'couverture') {
-    return <div className="lv-page lv-couv"><h1>{nom}</h1></div>
+    return <div className="lv-page lv-couv"><h1>{nom}</h1><div className="lv-filet" /></div>
   }
   if (page.type === 'vide') return <div className="lv-page" />
   return (
@@ -181,15 +183,19 @@ export default function LivretSimulation({ texte, nom, onClose }) {
   // La mise en pages rend un autre arbre : elle se fait après le rendu, jamais pendant.
   const [mise, setMise] = useState(null)
   useEffect(() => {
-    const id = setTimeout(() => setMise(construirePages(texte, nom)), 0)
-    return () => clearTimeout(id)
+    // Les polices du livret d'abord : la mise en pages mesure le texte tel qu'il sera imprimé.
+    let annule = false
+    const polices = ['400 13.5px Figtree', 'italic 400 13.5px Figtree', '700 13.5px Figtree', '700 24px "Bricolage Grotesque"', '800 34px "Bricolage Grotesque"', '400 11px "JetBrains Mono Variable"']
+    Promise.all(polices.map((p) => document.fonts.load(p).catch(() => null)))
+      .then(() => { if (!annule) setMise(construirePages(texte, nom)) })
+    return () => { annule = true }
   }, [texte, nom])
   if (!mise) return <div className="lv-fond"><div className="lv-legende">{t('booklet.preparing')}</div></div>
-  return <Simulation mise={mise} nom={nom} onClose={onClose} />
+  return <Simulation mise={mise} onClose={onClose} />
 }
 
-function Simulation({ mise, nom, onClose }) {
-  const { pages, html } = mise
+function Simulation({ mise, onClose }) {
+  const { pages, html, titre: nom } = mise
   const L = pages.length / 2
   const S = pages.length / 4
   const [echelle, setEchelle] = useState(1)
