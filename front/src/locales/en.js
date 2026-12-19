@@ -38,6 +38,7 @@ const en = {
 
   // Empty state
   'source.subtitle': 'Choose your source',
+  'source.pickNote': 'Open a note from the list',
 
   // Onboarding (first launch): two screens at most
   'entry.title': 'Lector',

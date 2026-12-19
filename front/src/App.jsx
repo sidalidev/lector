@@ -269,6 +269,11 @@ function App() {
             if (await aUneChaine() && !sourceChoisie.current) {
               setRootDirPath('cloud://');
               setShowSourcePicker(false);
+              // La dernière note ouverte revient, comme sur le téléphone.
+              try {
+                const session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+                if (session?.filePath?.startsWith('cloud://')) await fileSystem.openFileByPath(session.filePath);
+              } catch {}
               return;
             }
           } catch {}
@@ -1107,7 +1112,7 @@ function App() {
                 </Suspense>
               </ErrorBoundary>
           ) : (
-            <div className="empty-content"><p style={{ color: 'var(--text-muted)', textAlign: 'center', marginTop: 80 }}>{t('source.subtitle')}</p></div>
+            <div className="empty-content"><p style={{ color: 'var(--text-muted)', textAlign: 'center', marginTop: 80 }}>{t(rootDirPath ? 'source.pickNote' : 'source.subtitle')}</p></div>
           )}
           {showRuler && currentDoc && !showToday && (
             <Suspense fallback={null}><ReadingRuler /></Suspense>

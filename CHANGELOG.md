@@ -3,6 +3,7 @@
 ## 2.4.1 (2026-12-19)
 
 - Booklet (Tools, or the command palette with Cmd+Shift+P): see the open note as a small A5 book (cover, chapters starting on the right, page numbers in the outer corners), watch it print, fold and staple, then flip through it. The booklet uses Lector's own fonts (Figtree for the text, Bricolage Grotesque for the titles) and the note's first title on the cover. Running heads follow book rules: the note's title on the left, the chapter or section on the right, none on the page where a chapter starts, and no emoji (they print grey). Print booklet sends the sheets in booklet order (A4 landscape, two pages per side): print two-sided, flip on the short edge, actual size, then fold the sheets together and staple the fold. Fold marks at the top and bottom of every sheet, and two staple marks on the fold of the outer sheet, hidden by the staples once stapled. On the Mac, the print window opens in A4 landscape.
+- With a sync chain (Mac and browser), Lector opens the note you had open last, as on the phone. With no note open, the empty screen now says to open a note instead of "Choose your source".
 - Mac: updates arrive on their own again. The update server still offered an old 1.x version, so 2.x apps never saw a newer one.
 
 ## 2.4.0 (2026-12-04)
