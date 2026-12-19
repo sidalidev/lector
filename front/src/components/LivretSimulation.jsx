@@ -90,7 +90,10 @@ function FeuilleA4({ k, pages, html, nom, style, plie, onTransitionEnd }) {
   const n = pages.length
   const demi = (cote, avant, arriere) => (
     <div className={`lv-demi ${cote}`} style={cote === 'gauche' && plie ? { transform: 'translateZ(-1px) rotateY(-180deg)' } : undefined}>
-      <div className="lv-face avant"><Page numero={avant + 1} page={pages[avant]} html={html} nom={nom} /></div>
+      <div className="lv-face avant">
+        <Page numero={avant + 1} page={pages[avant]} html={html} nom={nom} />
+        {k === 0 && cote === 'droite' && <><i className="lv-agrafage-3d haut" /><i className="lv-agrafage-3d bas" /></>}
+      </div>
       <div className="lv-face arriere"><Page numero={arriere + 1} page={pages[arriere]} html={html} nom={nom} /></div>
     </div>
   )
@@ -120,7 +123,7 @@ function Bras({ angle, x, ton, anim }) {
 function Bonhomme({ pose, agr, visible }) {
   const front = pose === 'attend' ? -4
     : pose === 'plie' ? -84
-    : pose === 'agrafe' ? [-80, -126, -121, -54, -50, -8][agr]
+    : pose === 'agrafe' ? [-80, -139, -134, -47, -43, -8][agr]
     : -74
   const back = pose === 'attend' ? 4 : pose === 'plie' ? -88 : pose === 'agrafe' ? -84 : 6
   const regard = pose === 'lit' ? 4 : 0
@@ -160,6 +163,10 @@ function Impression({ pages, html, nom }) {
         <div key={i} className="lv-impr-face">
           <Page numero={g + 1} page={pages[g]} html={html} nom={nom} />
           <Page numero={d + 1} page={pages[d]} html={html} nom={nom} />
+          {/* Repères de pli en haut et en bas ; sur l'extérieur du livret (recto de la
+              première feuille), deux repères d'agrafes sur le pli, cachés par les agrafes. */}
+          <i className="lv-pli haut" /><i className="lv-pli bas" />
+          {i === 0 && <><i className="lv-agrafage haut" /><i className="lv-agrafage bas" /></>}
         </div>
       ))}
     </div>,
@@ -313,9 +320,9 @@ function Simulation({ mise, onClose }) {
               </div>
               {enPile && (
                 <>
-                  <div className="lv-agrafe" style={{ top: 265, opacity: agr >= 2 ? 1 : 0 }} />
-                  <div className="lv-agrafe" style={{ top: 559, opacity: agr >= 4 ? 1 : 0 }} />
-                  <div className="lv-agrafeuse" style={{ top: agr >= 3 ? 562 : 268, left: agr === 0 || agr === 5 ? 120 : 215, opacity: agr === 0 || agr === 5 ? 0 : 1,
+                  <div className="lv-agrafe" style={{ top: 198, opacity: agr >= 2 ? 1 : 0 }} />
+                  <div className="lv-agrafe" style={{ top: 596, opacity: agr >= 4 ? 1 : 0 }} />
+                  <div className="lv-agrafeuse" style={{ top: agr >= 3 ? 596 : 198, left: agr === 0 || agr === 5 ? 120 : 215, opacity: agr === 0 || agr === 5 ? 0 : 1,
                     transform: agr === 2 || agr === 4 ? 'scaleY(.8)' : 'scaleY(1)' }}><i /></div>
                 </>
               )}

@@ -67,7 +67,7 @@
 .lv-imp-corps{position:absolute;left:0;right:0;top:80px;height:240px;background:linear-gradient(#4a4540,#2c2926);border-radius:22px;color:#F7F1E8;font:600 18px system-ui;padding:24px 34px;display:flex;gap:12px;align-items:center;box-shadow:0 14px 30px #0008}
 .lv-led{width:12px;height:12px;border-radius:50%;background:#E9A23B;box-shadow:0 0 10px #E9A23B}
 .lv-imp-fente{position:absolute;left:60px;right:60px;top:292px;height:16px;background:#0c0b0a;border-radius:8px}
-.lv-agrafe{position:absolute;left:274px;width:34px;height:5px;background:#c9ccd1;border-radius:2px;box-shadow:0 1px 2px #0008;transition:opacity .15s;z-index:9}
+.lv-agrafe{position:absolute;left:277px;width:5px;height:45px;margin-top:-22px;background:#c9ccd1;border-radius:2px;box-shadow:0 1px 2px #0008;transition:opacity .15s;z-index:9}
 .lv-agrafeuse{position:absolute;width:150px;height:60px;margin-top:-28px;background:#2c2926;border-radius:12px;transition:top .5s ease,left .6s ease,opacity .3s,transform .12s;z-index:10;box-shadow:0 8px 18px #0008}
 .lv-agrafeuse i{position:absolute;left:8px;right:8px;top:8px;height:8px;border-radius:4px;background:#E9A23B}
 .lv-entree{animation:lv-fondu .6s ease}
@@ -89,4 +89,16 @@
   .lv-impr-face{width:297mm;height:208mm;overflow:hidden;display:flex;justify-content:center;break-after:page;break-inside:avoid}
   .lv-impr-face:last-child{break-after:auto}
   .lv-impr .lv-page{flex:none;height:208mm;overflow:hidden}
+}
+
+/* Repères d'agrafes dans la simulation : sur le pli, à 1/4 et 3/4 de la hauteur. */
+.lv-agrafage-3d{position:absolute;left:0;width:2px;height:45px;margin-top:-22px;background:#9a948c;z-index:2}
+.lv-agrafage-3d.haut{top:198px}.lv-agrafage-3d.bas{top:596px}
+@media print{
+  .lv-impr-face{position:relative}
+  .lv-pli,.lv-agrafage{position:absolute;display:block;background:#9a948c}
+  .lv-pli{left:calc(50% - .15mm);width:.3mm;height:5mm}
+  .lv-pli.haut{top:4mm}.lv-pli.bas{bottom:4mm}
+  .lv-agrafage{left:calc(50% - .2mm);width:.4mm;height:12mm;border-radius:.2mm}
+  .lv-agrafage.haut{top:46mm}.lv-agrafage.bas{top:150mm}
 }
