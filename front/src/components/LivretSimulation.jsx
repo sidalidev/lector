@@ -43,24 +43,33 @@ function paginer(texte) {
       mauvais.parentNode.insertBefore(vide, mauvais)
     }
     const nb = Math.max(1, Math.ceil((m.scrollWidth - 1) / FLUX_W))
-    const chapitres = [...m.querySelectorAll('h1')].map((h) => ({ page: page(h), titre: h.textContent }))
-    const titre = (m.querySelector('h1')?.textContent || '').trim()
-    return { html: m.innerHTML, nb, chapitres, titre }
+    // Titre courant de droite : le chapitre (titre 1), ou la section (titre 2)
+    // quand le seul titre 1 est le titre de la note.
+    const h1 = [...m.querySelectorAll('h1')]
+    const niveau = h1.length > 1 ? 'h1' : 'h2'
+    const sections = [...m.querySelectorAll(niveau)].map((h) => ({ page: page(h), titre: sansEmoji(h.textContent) }))
+    const debuts = h1.map((h) => page(h))
+    const titre = sansEmoji(h1[0]?.textContent || '')
+    return { html: m.innerHTML, nb, sections, debuts, titre }
   } finally {
     m.remove()
   }
 }
 
+// Les emojis sortent en gris à l'impression : retirés des titres courants et de la couverture.
+const sansEmoji = (t) => String(t).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim()
+
 function construirePages(texte, nom) {
-  const { html, nb, chapitres, titre } = paginer(texte)
+  const { html, nb, sections, debuts, titre } = paginer(texte)
   const pages = [{ type: 'couverture' }, { type: 'vide' }]
   for (let k = 0; k < nb; k++) {
-    const chap = [...chapitres].filter((c) => c.page <= k).pop()
-    pages.push({ type: 'texte', k, chapitre: chap?.titre || '' })
+    const sec = sections.filter((c) => c.page <= k).pop()
+    // Pas de titre courant sur la page où commence un chapitre : son grand titre suffit.
+    pages.push({ type: 'texte', k, chapitre: sec?.titre || '', debut: debuts.includes(k) })
   }
   while (pages.length % 4) pages.push({ type: 'vide' })
   // La couverture et le titre courant prennent le premier titre de la note, sinon le nom du fichier.
-  return { pages, html, titre: titre || nom }
+  return { pages, html, titre: titre || sansEmoji(nom) }
 }
 
 function Page({ numero, page, html, nom }) {
@@ -72,7 +81,7 @@ function Page({ numero, page, html, nom }) {
   if (page.type === 'vide') return <div className="lv-page" />
   return (
     <div className="lv-page" style={marges}>
-      <div className={`lv-titre-courant ${droite ? 'droite' : 'gauche'}`}>{droite ? page.chapitre : nom}</div>
+      {!page.debut && <div className={`lv-titre-courant ${droite ? 'droite' : 'gauche'}`}>{droite ? page.chapitre : nom}</div>}
       <div className="lv-fenetre" style={{ width: FLUX_W, height: FLUX_H }}>
         <div className="lv-flux" style={{ width: FLUX_W, height: FLUX_H, transform: `translateX(${-page.k * FLUX_W}px)` }}
           dangerouslySetInnerHTML={{ __html: html }} />
