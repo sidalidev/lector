@@ -122,6 +122,7 @@ const en = {
   'booklet.end': 'Back cover',
   'booklet.pages': 'Pages {left} | {right}',
   'booklet.preparing': 'Laying out the pages…',
+  'booklet.tool': 'Booklet',
   'booklet.print': 'Print booklet',
   'booklet.printHint': 'two-sided, flip on the short edge, actual size',
   'booklet.skip': 'Skip',

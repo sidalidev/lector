@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.1 (2026-12-19)
+
+- Booklet (Tools, or the command palette with Cmd+Shift+P): see the open note as a small A5 book (cover, chapters starting on the right, page numbers in the outer corners), watch it print, fold and staple, then flip through it. Print booklet sends the sheets in booklet order (A4 landscape, two pages per side): print two-sided, flip on the short edge, actual size, then fold the sheets together and staple the fold.
+- Mac: updates arrive on their own again. The update server still offered an old 1.x version, so 2.x apps never saw a newer one.
+
 ## 2.4.0 (2026-12-04)
 
 - Sounds: a soft tick when you check a task, a lower one when you uncheck it, a light pop for a new note, each under a quarter of a second. On Android they play only when the phone rings (never on vibrate or silent). Tools, Sounds turns them off.
@@ -10,7 +15,6 @@
 - The file list no longer says "No .md files" while your notes are still loading, or when the network failed: it waits and tries again.
 - Print the open note (Tools, the command palette or Cmd+Option+P). The whole note prints, on as many pages as it needs, at a size made for paper and across the full width of the sheet. A title stays with the text that follows it, a table row is never cut in two, and numbered lists keep their numbers.
 - Tables no longer cut a word in two when a column is narrow.
-- Booklet: command palette, Booklet preview. See the open note as a small A5 book (cover, chapters starting on the right, page numbers in the outer corners), watch it print, fold and staple, then flip through it. Print booklet sends the sheets in booklet order (A4 landscape, two pages per side): print two-sided, flip on the short edge, actual size, then fold the sheets together and staple the fold.
 
 ## 2.3.1 (2026-12-03)
 

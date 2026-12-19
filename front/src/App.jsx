@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore, lazy, Suspense } from 'react';
 import {
   Folder, Sliders, List, X,
-  RefreshCw, Info, Share2, History, Plus, Search, Cloud, FolderInput, Ruler, Volume2, VolumeX, Printer } from 'lucide-react';
+  RefreshCw, Info, Share2, History, Plus, Search, Cloud, FolderInput, Ruler, Volume2, VolumeX, Printer, BookOpen } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import RightSidebar from './components/FloatingTOC';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -419,6 +419,14 @@ function App() {
       window.addEventListener('afterprint', fin);
       window.print();
     }, 80);
+  };
+
+  // Livret : la note ouverte en petit livre A5, imprimé, plié, agrafé, puis feuilleté.
+  const ouvrirLivret = () => {
+    if (!currentDocRef.current) return;
+    setMobilePopover(null);
+    const doc = currentDocRef.current;
+    setLivret({ texte: lireTexte(), nom: String(doc.name || doc.path || '').split('/').pop().replace(/\.md$/i, '') });
   };
 
   // Cmd+P: open the sidebar if needed, then put the cursor in its file search
@@ -1169,7 +1177,7 @@ function App() {
                 case 'ruler': setShowRuler(prev => !prev); break;
                 case 'sounds': basculerSons(); break;
                 case 'print': if (currentDoc) printDocument(); break;
-                case 'booklet': if (currentDoc) setLivret({ texte: lireTexte(), nom: String(currentDoc.name || currentDoc.path || '').split('/').pop().replace(/\.md$/i, '') }); break;
+                case 'booklet': ouvrirLivret(); break;
               }
             }}
           />
@@ -1338,6 +1346,12 @@ function App() {
                       <button className="mobile-tool-btn" onClick={printDocument}>
                         <span className="tool-icon"><Printer size={20} /></span>
                         <span className="tool-label">{t('cmd.print')}</span>
+                      </button>
+                    )}
+                    {currentDoc && !fileSystem.isCapacitor() && (
+                      <button className="mobile-tool-btn" onClick={ouvrirLivret}>
+                        <span className="tool-icon"><BookOpen size={20} /></span>
+                        <span className="tool-label">{t('booklet.tool')}</span>
                       </button>
                     )}
                     <Tooltip text={t('cmd.aboutDesc')} position="bottom">
