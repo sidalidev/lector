@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useCallback, useRef, memo } from 'react';
-import { Folder, FolderOpen, FileText, Copy, Search, Home, Plus, CalendarCheck, ListPlus } from 'lucide-react';
+import { Folder, FolderOpen, FileText, Copy, Search, Home, Plus, CalendarCheck, ListPlus, History } from 'lucide-react';
 import fileSystem from '../services/fileSystem';
 import normalizeSearch from '../utils/normalizeSearch';
 import { t } from '../services/i18n'
@@ -71,7 +71,7 @@ const FileTreeItem = memo(function FileTreeItem({ item, depth, isExpanded, isAct
   );
 });
 
-function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onReturnHome, onNewFile, refreshKey = 0, hidden = false, onOpenToday, onNewTask, todayActive = false, todayCount = 0 }) {
+function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onReturnHome, onNewFile, refreshKey = 0, hidden = false, onOpenToday, onNewTask, todayActive = false, todayCount = 0, onOpenRecent, recentActive = false }) {
   const [files, setFiles] = useState([]);
   // Faux tant que la première liste n'est pas arrivée : on n'annonce pas
   // « aucune note » pendant qu'elles se chargent encore.
@@ -256,6 +256,19 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onRetu
               <ListPlus size={17} />
             </button>
           )}
+        </div>
+      )}
+      {/* Recent : les notes ouvertes dernièrement, sur cet appareil */}
+      {onOpenRecent && rootDirPath && (
+        <div className="sidebar-today-row">
+          <button
+            className={`sidebar-today ${recentActive ? 'active' : ''}`}
+            onClick={onOpenRecent}
+            aria-current={recentActive ? 'page' : undefined}
+          >
+            <History size={17} />
+            <span className="sidebar-today-label">{t('recent.title')}</span>
+          </button>
         </div>
       )}
       {/* Quick file search */}

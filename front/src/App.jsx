@@ -16,6 +16,7 @@ import { haptique } from './services/haptique'
 import { sonsActifs, reglerSons, prechargerSons } from './services/sons'
 import { messageChaine } from './utils/messagesErreur'
 import { allerALigne, ecrireALaFin, remplacerTexte, toutAfficher, lireTexte } from './services/editeurCourant'
+import { lireRecents, noterOuverture, retirerRecent, viderRecents } from './services/recents'
 import { prechargerEditeur } from './services/prechargement'
 import './App.css';
 
@@ -36,6 +37,7 @@ const GlobalSearch = lazy(() => import('./components/GlobalSearch'));
 const ChaineSync = lazy(() => import('./components/ChaineSync'));
 const AboutPanel = lazy(() => import('./components/AboutPanel'));
 const TodayView = lazy(() => import('./components/TodayView'));
+const RecentView = lazy(() => import('./components/RecentView'));
 const NewTask = lazy(() => import('./components/NewTask'));
 // Co-écriture : chargée à l'ouverture du panneau seulement (Yjs hors du paquet principal).
 const SharePanel = lazy(() => import('./components/collab/SharePanel'));
@@ -125,6 +127,8 @@ function App() {
   const [sidebarRefreshKey, setSidebarRefreshKey] = useState(0);
   // Tâches : vue Today, ajout rapide, message bref
   const [showToday, setShowToday] = useState(false);
+  const [showRecent, setShowRecent] = useState(false);
+  const [recents, setRecents] = useState(() => lireRecents());
   const [showNewTask, setShowNewTask] = useState(false);
   const [toast, setToast] = useState(null);
   const etatTaches = useSyncExternalStore(rappels.abonner, rappels.etatTaches);
@@ -144,14 +148,14 @@ function App() {
   // ... and close it once a doc opens by itself (last session, reminder tapped)
   const popoverAuto = useRef(false);
   useEffect(() => {
-    if (isMobile && rootDirPath && !currentDoc && !showToday) {
+    if (isMobile && rootDirPath && !currentDoc && !showToday && !showRecent) {
       popoverAuto.current = true;
       setMobilePopover('files');
     } else if (currentDoc && popoverAuto.current) {
       popoverAuto.current = false;
       setMobilePopover(null);
     }
-  }, [isMobile, rootDirPath, currentDoc, showToday]);
+  }, [isMobile, rootDirPath, currentDoc, showToday, showRecent]);
 
   const closeMobilePopover = useCallback(() => {
     setPopoverClosing(true);
@@ -488,7 +492,9 @@ function App() {
     const unsubFileOpened = fileSystem.onFileOpened((data) => {
       setCurrentDoc(data);
       setShowToday(false);
+      setShowRecent(false);
       addToHistory(data);
+      if (data?.filePath) setRecents(noterOuverture(data.filePath, data.fileName));
       // Auto-dismiss source picker when a file is opened externally
       setShowSourcePicker(false);
       if (!localStorage.getItem(SOURCE_TYPE_KEY)) {
@@ -741,9 +747,23 @@ function App() {
   }, []);
 
   const openToday = useCallback(() => {
+    setShowRecent(false);
     setShowToday(true);
     setMobilePopover(null);
     if (rootDirPathRef.current) rappels.actualiser(rootDirPathRef.current);
+  }, []);
+
+  const openRecent = useCallback(() => {
+    setShowToday(false);
+    setRecents(lireRecents());
+    setShowRecent(true);
+    setMobilePopover(null);
+  }, []);
+
+  // Une note de l'historique : ouverte, ou retirée si elle n'existe plus.
+  const ouvrirRecent = useCallback(async (chemin) => {
+    const r = await fileSystem.openFileByPath(chemin).catch(() => null);
+    if (r === null) setRecents(retirerRecent(chemin));
   }, []);
 
   // Widget Tasks d'Android : « + » ouvre New task, le titre ouvre la vue Tasks.
@@ -956,7 +976,7 @@ function App() {
       <div className="titlebar drag-region">
         <div className="titlebar-center">
           <div className="titlebar-title" title={`Lector v${APP_VERSION}`}>
-            {showToday ? t('tasks.today') : (currentDoc?.fileName || 'Lector')}
+            {showToday ? t('tasks.today') : showRecent ? t('recent.title') : (currentDoc?.fileName || 'Lector')}
             <span className="titlebar-version">v{APP_VERSION}</span>
           </div>
           {window.electron?.cloud && (
@@ -964,7 +984,7 @@ function App() {
               <CloudStatusIndicator onClick={() => setShowCloudPanel(true)} />
             </Suspense>
           )}
-          {currentDoc && !showToday && (
+          {currentDoc && !showToday && !showRecent && (
             <button className="titlebar-share titlebar-icone" onClick={() => setShowHistory(true)} title={t('history.title')} aria-label={t('history.title')} data-testid="historique-ouvrir">
               <History size={13} />
             </button>
@@ -1054,6 +1074,8 @@ function App() {
                 onNewTask={handleNewTask}
                 todayActive={showToday}
                 todayCount={todayCount}
+                onOpenRecent={openRecent}
+                recentActive={showRecent}
               />
               <div
                 className="sidebar-resize-handle"
@@ -1087,7 +1109,19 @@ function App() {
 
         {/* Document with integrated mind map */}
         <div className="content-area">
-          {showToday ? (
+          {showRecent ? (
+            <ErrorBoundary>
+              <Suspense fallback={null}>
+                <RecentView
+                  recents={recents}
+                  rootDirPath={rootDirPath}
+                  currentFilePath={currentDoc?.filePath}
+                  onOpen={ouvrirRecent}
+                  onClear={() => setRecents(viderRecents())}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          ) : showToday ? (
             <ErrorBoundary>
               <Suspense fallback={null}>
                 <TodayView
@@ -1183,6 +1217,7 @@ function App() {
                 case 'sounds': basculerSons(); break;
                 case 'print': if (currentDoc) printDocument(); break;
                 case 'booklet': ouvrirLivret(); break;
+                case 'recent': openRecent(); break;
               }
             }}
           />
@@ -1317,6 +1352,8 @@ function App() {
                     onNewTask={handleNewTask}
                     todayActive={showToday}
                     todayCount={todayCount}
+                    onOpenRecent={openRecent}
+                    recentActive={showRecent}
                   />
                 )}
 

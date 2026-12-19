@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Search, Sidebar, PanelRight, FilePlus, FolderInput, Cloud, Info, CalendarCheck, ListPlus, Share2, History, Ruler, Volume2, Printer, BookOpen,
+  Search, Sidebar, PanelRight, FilePlus, FolderInput, Cloud, Info, CalendarCheck, ListPlus, Share2, History, Ruler, Volume2, Printer, BookOpen, Clock,
 } from 'lucide-react';
 import normalizeSearch from '../utils/normalizeSearch';
 import { t } from '../services/i18n'
@@ -32,6 +32,7 @@ function CommandPalette({ onClose, onCommand }) {
       { id: 'new-file', label: t('cmd.newFile'), description: t('cmd.newFileDesc'), icon: FilePlus, keywords: 'new file nouveau fichier creer create note' },
       ...(!fileSystem.isElectron() ? [{ id: 'import', label: t('cmd.import'), description: t('cmd.importDesc'), icon: FolderInput, keywords: 'import folder markdown obsidian bear vault importer dossier' }] : []),
       ...(!isCapacitor ? [{ id: 'print', label: t('cmd.print'), description: t('cmd.printDesc'), icon: Printer, keywords: 'print printer pdf paper imprimer impression', shortcut: '⌘⌥P' }] : []),
+      { id: 'recent', label: t('cmd.recent'), description: t('cmd.recentDesc'), icon: Clock, keywords: 'recent recents history historique last opened files notes fichiers ouverts' },
       { id: 'booklet', label: t('cmd.booklet'), description: t('cmd.bookletDesc'), icon: BookOpen, keywords: 'booklet book livret brochure simulate preview flip print simuler' },
       { id: 'about', label: t('cmd.about'), description: t('cmd.aboutDesc'), icon: Info, keywords: 'about version privacy credits fonts a propos' },
       ...(!isCapacitor ? [

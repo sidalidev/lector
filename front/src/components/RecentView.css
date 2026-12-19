@@ -1,0 +1,18 @@
+/* Vue Recent : reprend la mise en page de Tasks (TodayView.css). */
+.recent-icon { flex-shrink: 0; margin: 0 8px 0 10px; color: var(--text-muted); }
+.recent-item.current .today-task-text { color: var(--accent-text); }
+.recent-time { flex-shrink: 0; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; padding-right: 4px; }
+.recent-empty { margin: 32px 0; color: var(--text-muted); font-size: 15px; }
+.recent-clear {
+  margin-top: 32px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.recent-clear:hover { background: var(--bg-hover, rgba(0, 0, 0, 0.05)); }
+.recent-clear:active { transform: scale(0.97); }
+.recent-folder { font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }

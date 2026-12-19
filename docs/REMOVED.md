@@ -22,7 +22,7 @@ Lector became a light Markdown editor and viewer. Every feature not about editin
 | **Demo mode** (`?demo`, built-in sample notes) | A second set of notes and code paths kept only for screenshots and tests. A new key opens a welcome note. |
 | **Focus mode** and the **reading progress bar** | The editor already shows only the note; the bar duplicated the scroll bar. |
 | **"Show Markdown syntax"** (raw source mode, with line numbers and folding) | One editor mode is enough: the syntax shows on the line being edited. |
-| **Favorites and recent files** (sidebar tabs) | The file tree, quick open (⌘P) and search find any note. Saved lists are deleted at startup. |
+| **Favorites and recent files** (sidebar tabs) | The file tree, quick open (⌘P) and search find any note. Saved lists are deleted at startup. Recent files came back in 2.4.1 as a Recent view under Tasks, kept on the device. |
 | **Text size** (⌘+, ⌘−, ⌘0 and the mobile setting) | The browser zoom does the same. The saved size is deleted at startup. |
 
 ## 2.0.0
