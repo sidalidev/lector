@@ -14,5 +14,7 @@ if (ORIGINE && window.location.origin === ORIGINE) {
     chaineConnectee: (chainId) => ipcRenderer.invoke('bureau:connectee', chainId),
     /** L'utilisateur a créé sa clé ou s'est connecté : ce Mac garde la même chaîne (s'il n'en a pas). */
     garderChaine: (mots) => ipcRenderer.invoke('bureau:garder', mots),
+    /** Imprime le livret affiché : fenêtre d'impression déjà réglée (A4 paysage, recto verso sur le bord court). */
+    imprimerLivret: () => ipcRenderer.invoke('bureau:imprimer-livret'),
   })
 }

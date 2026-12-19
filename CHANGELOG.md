@@ -2,7 +2,7 @@
 
 ## 2.4.1 (2026-12-19)
 
-- Booklet (Tools, or the command palette with Cmd+Shift+P): see the open note as a small A5 book (cover, chapters starting on the right, page numbers in the outer corners), watch it print, fold and staple, then flip through it. Print booklet sends the sheets in booklet order (A4 landscape, two pages per side): print two-sided, flip on the short edge, actual size, then fold the sheets together and staple the fold.
+- Booklet (Tools, or the command palette with Cmd+Shift+P): see the open note as a small A5 book (cover, chapters starting on the right, page numbers in the outer corners), watch it print, fold and staple, then flip through it. Print booklet sends the sheets in booklet order (A4 landscape, two pages per side): print two-sided, flip on the short edge, actual size, then fold the sheets together and staple the fold. On the Mac, the print window opens already set that way.
 - Mac: updates arrive on their own again. The update server still offered an old 1.x version, so 2.x apps never saw a newer one.
 
 ## 2.4.0 (2026-12-04)

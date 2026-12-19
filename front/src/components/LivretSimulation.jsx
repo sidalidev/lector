@@ -241,17 +241,25 @@ function Simulation({ mise, nom, onClose }) {
   // Imprime le livret : les feuilles sont dessinées d'abord, puis la fenêtre d'impression s'ouvre.
   const imprimer = () => {
     setImprime(true)
+    let fini = false
     const fin = () => {
+      if (fini) return
+      fini = true
       window.removeEventListener('afterprint', fin)
       document.body.classList.remove('lv-imprime')
       setImprime(false)
     }
-    window.addEventListener('afterprint', fin)
-    setTimeout(() => {
+    setTimeout(async () => {
       document.body.classList.add('lv-imprime')
+      // Sur le Mac, Lector règle lui-même la fenêtre d'impression.
+      if (window.lectorDesktop?.imprimerLivret) {
+        try { await window.lectorDesktop.imprimerLivret() } finally { fin() }
+        return
+      }
+      window.addEventListener('afterprint', fin)
       window.print()
+      setTimeout(fin, 120000)
     }, 400)
-    setTimeout(fin, 120000)
   }
 
   const aller = (n) => setTournees(Math.max(0, Math.min(L, n)))
