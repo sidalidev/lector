@@ -381,14 +381,14 @@ const refus = { ok: false, code: 'FORBIDDEN' }
 
 ipcMain.handle('bureau:mots', (event) => (depuisInterface(event) ? chaineDesktop.motsPourInterface() : refus))
 ipcMain.handle('bureau:connectee', (event, chainId) => (depuisInterface(event) ? chaineDesktop.marquerInterfaceConnectee(String(chainId || '')) : refus))
-// Livret : les feuilles sortent en A4 paysage, recto verso retourné sur le bord
-// court, sans marge. La fenêtre d'impression s'ouvre déjà réglée ; l'utilisateur
+// Livret : les feuilles sortent en A4 paysage, recto verso (bord long, le réglage
+// par défaut : les versos sont déjà tournés pour lui), sans marge. La fenêtre d'impression s'ouvre déjà réglée ; l'utilisateur
 // n'a plus qu'à choisir l'imprimante.
 ipcMain.handle('bureau:imprimer-livret', (event) => {
   if (!depuisInterface(event)) return refus
   return new Promise((resolve) => {
     event.sender.print(
-      { silent: false, color: true, printBackground: true, landscape: true, pageSize: 'A4', duplexMode: 'shortEdge', margins: { marginType: 'none' } },
+      { silent: false, color: true, printBackground: true, landscape: true, pageSize: 'A4', duplexMode: 'longEdge', margins: { marginType: 'none' } },
       (ok, raison) => {
         debugLog('Booklet print: ' + (ok ? 'sent' : raison))
         resolve(ok ? { ok: true } : { ok: false, code: String(raison || '') })

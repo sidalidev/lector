@@ -88,6 +88,7 @@
   .lv-impr{display:block;page:livret}
   .lv-impr-face{width:297mm;height:208mm;overflow:hidden;display:flex;justify-content:center;break-after:page;break-inside:avoid}
   .lv-impr-face:last-child{break-after:auto}
+  .lv-impr-face.verso{transform:rotate(180deg)}
   .lv-impr .lv-page{flex:none;height:208mm;overflow:hidden}
 }
 

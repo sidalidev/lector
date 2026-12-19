@@ -159,6 +159,9 @@ function Bonhomme({ pose, agr, visible }) {
 // Les feuilles telles qu'elles sortent de l'imprimante : A4 paysage, recto puis verso,
 // deux pages côte à côte (imposition d'un livret). Rendues hors de l'application
 // (dans <body>) pour que la feuille @media print n'imprime qu'elles.
+// Le recto verso par défaut des imprimantes (macOS « On », Chrome) retourne la
+// feuille par le bord long : les versos sont donc tournés de 180° pour que le
+// livret se lise à l'endroit sans toucher au réglage.
 function Impression({ pages, html, nom }) {
   const n = pages.length
   const faces = []
@@ -169,7 +172,7 @@ function Impression({ pages, html, nom }) {
   return createPortal(
     <div className="lv-impr">
       {faces.map(([g, d], i) => (
-        <div key={i} className="lv-impr-face">
+        <div key={i} className={`lv-impr-face${i % 2 ? ' verso' : ''}`}>
           <Page numero={g + 1} page={pages[g]} html={html} nom={nom} />
           <Page numero={d + 1} page={pages[d]} html={html} nom={nom} />
           {/* Repères de pli en haut et en bas ; sur l'extérieur du livret (recto de la
@@ -369,7 +372,7 @@ function Simulation({ mise, onClose }) {
           </>
         )}
       </div>
-      <div className="lv-sous">{t('booklet.sheets', { pages: pages.length, sheets: S })}{livre ? ` · ${t(window.lectorDesktop ? 'booklet.printHintMac' : 'booklet.printHint')}` : ''}</div>
+      <div className="lv-sous">{t('booklet.sheets', { pages: pages.length, sheets: S })}{livre ? ` · ${t('booklet.printHint')}` : ''}</div>
       {imprime && <Impression pages={pages} html={html} nom={nom} />}
     </div>
   )
