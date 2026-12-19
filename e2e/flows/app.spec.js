@@ -23,7 +23,7 @@ test.describe('Lector : bases de l\'app', () => {
     await page.reload()
     await page.locator('.file-tree-item', { hasText: 'Welcome to Lector' }).click()
     await expect(page.locator('.cm-lp-h1').first()).toHaveText(/Welcome to Lector/)
-    await page.locator('.mobile-fab-center').click()
+    await page.getByTestId('outils').click()
     await expect(page.locator('.lang-compact-btn')).toHaveCount(0)
   })
 

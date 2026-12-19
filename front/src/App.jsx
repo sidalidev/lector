@@ -1,15 +1,18 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore, lazy, Suspense } from 'react';
 import {
   Folder, Sliders, List, X,
-  RefreshCw, Info, Share2, History, Plus, Search, Cloud, FolderInput, Ruler, Volume2, VolumeX, Printer, BookOpen } from 'lucide-react';
+  RefreshCw, Info, Share2, History, Plus, Search, Cloud, FolderInput, Ruler, Volume2, VolumeX, Printer, BookOpen,
+  Home, PanelLeft, PanelRight, SquarePen } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import RightSidebar from './components/FloatingTOC';
 import ErrorBoundary from './components/ErrorBoundary';
 import Tooltip from './components/Tooltip';
+import PointSynchro from './components/PointSynchro';
 import fileSystem from './services/fileSystem';
 import storage from './services/storage';
 import useTranslation from './hooks/useTranslation'
 import { cheminDans } from './utils/chemins'
+import { raccourci } from './utils/raccourci'
 import * as rappels from './services/rappels'
 import { vueAujourdhui } from './services/taches/taches.js'
 import { haptique } from './services/haptique'
@@ -19,8 +22,6 @@ import { allerALigne, ecrireALaFin, remplacerTexte, toutAfficher, lireTexte } fr
 import { lireRecents, noterOuverture, retirerRecent, viderRecents } from './services/recents'
 import { prechargerEditeur } from './services/prechargement'
 import './App.css';
-
-const APP_VERSION = __APP_VERSION__ || '0.0.0'
 
 // La note (éditeur mis en forme, CodeMirror) : hors du premier
 // chargement, l'écran d'accueil n'en a pas besoin. Avec une source déjà
@@ -56,6 +57,21 @@ const ESTWEB = !fileSystem.isElectron() && !fileSystem.isCapacitor();
 // Partage en temps réel : version web d'abord. Sur ordinateur et mobile, le
 // document partagé doit encore être relié au fichier .md du vault (docs/collab-design.md § 9).
 const PARTAGE_POSSIBLE = typeof window !== 'undefined' && !window.electron && !window.Capacitor?.isNativePlatform?.();
+// App de bureau : ⌘N lui revient (un navigateur le garde pour une fenêtre), et
+// sur le Mac les boutons de la fenêtre sont dans la barre de titre.
+const BUREAU = typeof window !== 'undefined' && !!(window.lectorDesktop || window.electron);
+const FEUX_MAC = BUREAU && /Mac/.test(navigator.platform || navigator.userAgent || '');
+
+// Barre de titre : « Dossier › Note », sans l'extension ni la racine du vault.
+function cheminAffiche(doc, racine) {
+  if (!doc?.filePath) return null;
+  const nom = String(doc.fileName || doc.filePath).split('/').pop().replace(/\.(md|markdown)$/i, '');
+  let dossiers = [];
+  if (racine && doc.filePath.startsWith(racine) && !doc.filePath.startsWith('content://')) {
+    dossiers = doc.filePath.slice(racine.length).split('/').filter(Boolean).slice(0, -1);
+  }
+  return { nom, dossiers };
+}
 
 // --- Haptic feedback (iOS) ---
 const haptic = (style = 'light') => {
@@ -107,7 +123,7 @@ function App() {
   const rightSidebarResizing = useRef(false);
 
   // Mobile detection
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
   const [mobilePopover, setMobilePopover] = useState(null); // null | 'files' | 'tools' | 'info'
   const [popoverClosing, setPopoverClosing] = useState(false);
   const [showSourcePicker, setShowSourcePicker] = useState(() => !localStorage.getItem(SOURCE_TYPE_KEY));
@@ -136,6 +152,9 @@ function App() {
     const v = vueAujourdhui(etatTaches.taches, Date.now());
     return v.enRetard.length + v.aujourdhui.filter(x => !x.fait).length;
   }, [etatTaches]);
+  // Une note à l'écran (ni Tasks ni Recent) : ses actions s'affichent.
+  const noteVisible = !!currentDoc && !showToday && !showRecent;
+  const chemin = useMemo(() => cheminAffiche(currentDoc, rootDirPath), [currentDoc?.filePath, currentDoc?.fileName, rootDirPath]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth <= 768);
@@ -450,6 +469,7 @@ function App() {
   // Menu shortcuts (route Cmd/Ctrl+P and Cmd/Ctrl+Shift+P from native menu: needed on Linux/Win)
   const currentDocRef = useRef(currentDoc);
   useEffect(() => { currentDocRef.current = currentDoc }, [currentDoc]);
+  const nouvelleNoteRef = useRef(null); // handleQuickNote, pour ⌘N
   useEffect(() => {
     if (!window.electron?.onMenuShortcut) return;
     return window.electron.onMenuShortcut((name) => {
@@ -557,7 +577,7 @@ function App() {
             void sidebar.offsetWidth; // force reflow
             sidebar.classList.add('sidebar-flash');
           }
-          const el = document.querySelector('.sidebar .file-tree-item, .sidebar .sidebar-tab');
+          const el = document.querySelector('.sidebar .file-tree-item');
           if (el) el.focus();
         }, 50);
         return;
@@ -601,8 +621,15 @@ function App() {
         e.preventDefault();
         setShowSearch(true);
       }
-      // Escape : ferme la recherche
-      if (e.key === 'Escape') setShowSearch(false);
+      // Escape : ferme la recherche et le menu Outils
+      if (e.key === 'Escape') { setShowSearch(false); setMobilePopover(null); }
+
+      // App de bureau : ⌘N, une note neuve, même en écrivant
+      if (BUREAU && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        nouvelleNoteRef.current?.();
+        return;
+      }
 
       // Dans un champ de saisie, les raccourcis suivants restent au champ
       if (isInput) return;
@@ -859,6 +886,7 @@ function App() {
       creationRef.current = false;
     }
   }, [handleNewFile]);
+  nouvelleNoteRef.current = handleQuickNote;
 
   // Note quittée (et enregistrée) : les notes provisoires prennent leur nom.
   useEffect(() => {
@@ -972,40 +1000,106 @@ function App() {
   return (
     <Suspense fallback={null}>
     <div className="app">
-      {/* Titlebar: minimal : titre + pastille update */}
-      <div className="titlebar drag-region">
+      {/* Barre de titre : la liste à gauche, « Dossier › Note » au centre, les actions à droite.
+          Sur le téléphone elle disparaît : les boutons ronds du bas prennent le relais. */}
+      <div className={`titlebar drag-region ${FEUX_MAC ? 'avec-feux' : ''}`}>
+        {!isMobile && (
+          <div className="titlebar-gauche">
+            <button
+              className={`titlebar-bouton ${showSidebar ? 'actif' : ''}`}
+              onClick={() => setShowSidebar(prev => !prev)}
+              title={t('app.notesListKey', { key: raccourci('mod', 'B') })}
+              aria-label={t('app.notesList')}
+              aria-pressed={showSidebar}
+              data-testid="basculer-liste"
+            >
+              <PanelLeft size={16} />
+            </button>
+          </div>
+        )}
         <div className="titlebar-center">
-          <div className="titlebar-title" title={`Lector v${APP_VERSION}`}>
-            {showToday ? t('tasks.today') : showRecent ? t('recent.title') : (currentDoc?.fileName || 'Lector')}
-            <span className="titlebar-version">v{APP_VERSION}</span>
+          <div className="titlebar-title" title={chemin ? [...chemin.dossiers, chemin.nom].join(' › ') : undefined}>
+            {showToday ? t('tasks.today') : showRecent ? t('recent.title') : chemin ? (
+              <>
+                {chemin.dossiers.length > 0 && (
+                  <>
+                    <span className="titlebar-dossier">{chemin.dossiers.join(' › ')}</span>
+                    <span className="titlebar-sep" aria-hidden="true">›</span>
+                  </>
+                )}
+                <span className="titlebar-nom">{chemin.nom}</span>
+              </>
+            ) : 'Lector'}
           </div>
           {window.electron?.cloud && (
             <Suspense fallback={null}>
               <CloudStatusIndicator onClick={() => setShowCloudPanel(true)} />
             </Suspense>
           )}
-          {currentDoc && !showToday && !showRecent && (
-            <button className="titlebar-share titlebar-icone" onClick={() => setShowHistory(true)} title={t('history.title')} aria-label={t('history.title')} data-testid="historique-ouvrir">
-              <History size={13} />
-            </button>
-          )}
-          {PARTAGE_POSSIBLE && currentDoc && !showToday && (
-            <button className="titlebar-share" onClick={() => setShowShare(true)} title={t('collab.share.title')} data-testid="collab-partager">
-              <Share2 size={13} />
-              {t('collab.share')}
-            </button>
-          )}
-          {updateReady && updateDismissed && (
-            <button
-              className="titlebar-update-dot"
-              onClick={() => setUpdateDismissed(false)}
-              title={t('app.updateClick', { version: updateReady })}
-              aria-label={t('app.updateClick', { version: updateReady })}
-            >
-              <RefreshCw size={12} />
-            </button>
+          {!window.electron && rootDirPath === 'cloud://' && (
+            <PointSynchro onClick={() => setShowCloudPanel(true)} />
           )}
         </div>
+        {!isMobile && (
+          <div className="titlebar-droite">
+            {noteVisible && (
+              <button className="titlebar-bouton" onClick={() => setShowHistory(true)} title={t('history.title')} aria-label={t('history.title')} data-testid="historique-ouvrir">
+                <History size={16} />
+              </button>
+            )}
+            {PARTAGE_POSSIBLE && noteVisible && (
+              <button className="titlebar-share" onClick={() => setShowShare(true)} title={t('collab.share.title')} data-testid="collab-partager">
+                <Share2 size={13} />
+                {t('collab.share')}
+              </button>
+            )}
+            {rootDirPath && (
+              <button
+                className="titlebar-bouton"
+                onClick={handleQuickNote}
+                title={BUREAU ? t('app.newNoteKey', { key: raccourci('mod', 'N') }) : t('note.new')}
+                aria-label={t('note.new')}
+                data-testid="nouvelle-note"
+              >
+                <SquarePen size={16} />
+              </button>
+            )}
+            {rootDirPath && (
+              <button
+                className={`titlebar-bouton ${mobilePopover === 'tools' ? 'actif' : ''}`}
+                onClick={() => toggleMobilePopover('tools')}
+                title={t('app.tools')}
+                aria-label={t('app.tools')}
+                aria-expanded={mobilePopover === 'tools'}
+                data-testid="outils"
+              >
+                <Sliders size={16} />
+              </button>
+            )}
+            {noteVisible && (
+              <button
+                className={`titlebar-bouton ${showRightSidebar ? 'actif' : ''}`}
+                onClick={() => setShowRightSidebar(prev => !prev)}
+                title={t('app.contentsKey', { key: raccourci('mod', 'shift', 'B') })}
+                aria-label={t('app.contents')}
+                aria-pressed={showRightSidebar}
+                data-testid="basculer-sommaire"
+              >
+                <PanelRight size={16} />
+              </button>
+            )}
+            {updateReady && updateDismissed && (
+              <button
+                className="titlebar-update-dot"
+                onClick={() => setUpdateDismissed(false)}
+                title={t('app.updateClick', { version: updateReady })}
+                aria-label={t('app.updateClick', { version: updateReady })}
+              >
+                <RefreshCw size={12} />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Clé créée ici, pas encore gardée */}
@@ -1066,7 +1160,6 @@ function App() {
                 rootDirPath={rootDirPath}
                 currentFilePath={currentDoc?.filePath}
                 onFileSelected={() => {}}
-                onReturnHome={handleReturnToSourcePicker}
                 onNewFile={handleQuickNote}
                 refreshKey={sidebarRefreshKey}
                 hidden={!showSidebar}
@@ -1155,7 +1248,7 @@ function App() {
         </div>
 
         {/* Right Sidebar: desktop only (mobile uses popover) */}
-        {showRightSidebar && !isMobile && currentDoc && !showToday && (
+        {showRightSidebar && !isMobile && noteVisible && (
           <div
             className="right-sidebar-container"
             style={{ width: rightSidebarWidth }}
@@ -1199,17 +1292,24 @@ function App() {
       {showCommandPalette && (
         <Suspense fallback={null}>
           <CommandPalette
+            rootDirPath={rootDirPath}
+            noteVisible={noteVisible}
+            currentFilePath={currentDoc?.filePath}
+            bureau={BUREAU}
+            onOpenNote={ouvrirRecent}
             onClose={() => setShowCommandPalette(false)}
             onCommand={(id) => {
               switch (id) {
                 case 'share': if (PARTAGE_POSSIBLE && currentDoc) setShowShare(true); break;
                 case 'history': if (currentDoc) setShowHistory(true); break;
                 case 'search': if (currentDoc) setShowSearch(true); break;
+                case 'global-search': setShowGlobalSearch(true); break;
                 case 'sidebar': setShowSidebar(prev => !prev); break;
                 case 'right-sidebar': setShowRightSidebar(prev => !prev); break;
                 case 'about': setShowAbout(true); break;
                 case 'cloud': setShowCloudPanel(true); break;
-                case 'new-file': handleNewFile(); break;
+                case 'new-file': handleQuickNote(); break;
+                case 'source': handleReturnToSourcePicker(); break;
                 case 'import': handleImport(); break;
                 case 'new-task': handleNewTask(); break;
                 case 'today': openToday(); break;
@@ -1290,15 +1390,15 @@ function App() {
         {/* --- Backdrop --- */}
         {mobilePopover && (
             <div
-              className={`mobile-popover-backdrop ${popoverClosing ? 'closing' : ''}`}
+              className={`mobile-popover-backdrop ${!isMobile ? 'transparent' : ''} ${popoverClosing ? 'closing' : ''}`}
               onClick={closeMobilePopover}
               aria-hidden="true"
             />
           )}
 
-          {/* --- Popover panel --- */}
+          {/* --- Popover panel : sur ordinateur, Outils descend de la barre de titre --- */}
           {mobilePopover && (
-            <div className={`mobile-popover from-${mobilePopover === 'files' ? 'left' : mobilePopover === 'info' ? 'right' : 'center'} ${popoverClosing ? 'closing' : ''}`}>
+            <div className={`mobile-popover ${!isMobile ? 'depuis-barre' : `from-${mobilePopover === 'files' ? 'left' : mobilePopover === 'info' ? 'right' : 'center'}`} ${popoverClosing ? 'closing' : ''}`}>
               <div className="popover-arrow" />
 
               {/* Header: swipe-down to close */}
@@ -1329,7 +1429,7 @@ function App() {
                 }}
               >
                 <span className="mobile-popover-title">
-                  {mobilePopover === 'files' ? t('app.files') : mobilePopover === 'tools' ? t('app.tools') : t('app.info')}
+                  {mobilePopover === 'files' ? t('app.files') : mobilePopover === 'tools' ? t('app.tools') : t('app.contents')}
                 </span>
                 <button className="mobile-popover-close" onClick={closeMobilePopover}>
                   <X size={14} />
@@ -1345,7 +1445,6 @@ function App() {
                     rootDirPath={rootDirPath}
                     currentFilePath={currentDoc?.filePath}
                     onFileSelected={() => closeMobilePopover()}
-                    onReturnHome={() => { closeMobilePopover(); handleReturnToSourcePicker(); }}
                     onNewFile={handleQuickNote}
                     refreshKey={sidebarRefreshKey}
                     onOpenToday={openToday}
@@ -1384,16 +1483,23 @@ function App() {
                       <span className="tool-icon">{sons ? <Volume2 size={20} /> : <VolumeX size={20} />}</span>
                       <span className="tool-label">{t('cmd.sounds')}</span>
                     </button>
-                    {currentDoc && !fileSystem.isCapacitor() && (
+                    {noteVisible && !fileSystem.isCapacitor() && (
                       <button className="mobile-tool-btn" onClick={printDocument}>
                         <span className="tool-icon"><Printer size={20} /></span>
                         <span className="tool-label">{t('cmd.print')}</span>
                       </button>
                     )}
-                    {currentDoc && !fileSystem.isCapacitor() && (
+                    {noteVisible && !fileSystem.isCapacitor() && (
                       <button className="mobile-tool-btn" onClick={ouvrirLivret}>
                         <span className="tool-icon"><BookOpen size={20} /></span>
                         <span className="tool-label">{t('booklet.tool')}</span>
+                      </button>
+                    )}
+                    {/* Un dossier choisi à la main seulement : avec la chaîne, l'entrée rouvre aussitôt les mêmes notes. */}
+                    {rootDirPath && rootDirPath !== 'cloud://' && (
+                      <button className="mobile-tool-btn" onClick={() => { closeMobilePopover(); handleReturnToSourcePicker(); }}>
+                        <span className="tool-icon"><Home size={20} /></span>
+                        <span className="tool-label">{t('sidebar.changeSource')}</span>
                       </button>
                     )}
                     <Tooltip text={t('cmd.aboutDesc')} position="bottom">
@@ -1420,40 +1526,46 @@ function App() {
             </div>
           )}
 
-        {/* --- 3 Floating Action Buttons --- */}
-        <button
-          className={`mobile-fab mobile-fab-left ${isMobile ? (mobilePopover === 'files' ? 'active' : '') : (showSidebar ? 'active' : '')}`}
-          onClick={() => isMobile ? toggleMobilePopover('files') : setShowSidebar(prev => !prev)}
-          aria-label={t('app.files')}
-          title={t('app.filesSidebar')}
-        >
-          <Folder size={19} />
-        </button>
-
-        {rootDirPath === 'cloud://' && (
-          <button className="mobile-fab mobile-fab-new" onClick={handleQuickNote} aria-label={t('note.new')} title={t('note.new')} data-testid="nouvelle-note">
-            <Plus size={21} />
-          </button>
-        )}
-
-        {currentDoc && !showToday && (
+        {/* --- Téléphone : les boutons ronds du bas (sur ordinateur, tout est dans la barre de titre) --- */}
+        {isMobile && (
           <>
             <button
-              className={`mobile-fab mobile-fab-center ${mobilePopover === 'tools' ? 'active' : ''}`}
-              onClick={() => toggleMobilePopover('tools')}
-              aria-label={t('app.tools')}
-              title={t('app.toolsBar')}
+              className={`mobile-fab mobile-fab-left ${mobilePopover === 'files' ? 'active' : ''}`}
+              onClick={() => toggleMobilePopover('files')}
+              aria-label={t('app.files')}
+              title={t('app.files')}
             >
-              <Sliders size={19} />
+              <Folder size={19} />
             </button>
-            <button
-              className={`mobile-fab mobile-fab-right ${isMobile ? (mobilePopover === 'info' ? 'active' : '') : (showRightSidebar ? 'active' : '')}`}
-              onClick={() => isMobile ? toggleMobilePopover('info') : setShowRightSidebar(prev => !prev)}
-              aria-label={t('app.info')}
-              title={t('app.infoPanel')}
-            >
-              <List size={19} />
-            </button>
+
+            {rootDirPath === 'cloud://' && (
+              <button className="mobile-fab mobile-fab-new" onClick={handleQuickNote} aria-label={t('note.new')} title={t('note.new')} data-testid="nouvelle-note">
+                <Plus size={21} />
+              </button>
+            )}
+
+            {rootDirPath && (
+              <button
+                className={`mobile-fab mobile-fab-center ${rootDirPath !== 'cloud://' ? 'seul' : ''} ${mobilePopover === 'tools' ? 'active' : ''}`}
+                onClick={() => toggleMobilePopover('tools')}
+                aria-label={t('app.tools')}
+                title={t('app.tools')}
+                data-testid="outils"
+              >
+                <Sliders size={19} />
+              </button>
+            )}
+
+            {noteVisible && (
+              <button
+                className={`mobile-fab mobile-fab-right ${mobilePopover === 'info' ? 'active' : ''}`}
+                onClick={() => toggleMobilePopover('info')}
+                aria-label={t('app.contents')}
+                title={t('app.contents')}
+              >
+                <List size={19} />
+              </button>
+            )}
           </>
         )}
       </>

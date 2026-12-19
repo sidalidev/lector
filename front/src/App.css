@@ -1,13 +1,4 @@
 /* Animation partagée: utilisée par Flashcards, MindMap, ChatPanel, DocumentView, YouTubeImport */
-.titlebar-version {
-  font-size: 10px;
-  color: var(--text-muted, #999);
-  opacity: 0.5;
-  margin-left: 6px;
-  font-family: var(--font-mono, monospace);
-  font-weight: 400;
-}
-
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -22,30 +13,79 @@
   padding-top: env(safe-area-inset-top, 0);
 }
 
-/* Titlebar: minimal : titre centré + pastille update */
+/* Barre de titre : la liste à gauche, « Dossier › Note » au centre, les actions à droite */
 .titlebar {
   height: 48px;
   background: var(--bg-sidebar);
   display: flex;
   align-items: center;
+  gap: 8px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
-  padding: 0 16px 0 76px;
+  padding: 0 10px;
   position: relative;
   -webkit-app-region: drag;
+}
+
+/* App Mac : les trois boutons de la fenêtre occupent le coin gauche */
+.titlebar.avec-feux {
+  padding-left: 80px;
+}
+
+.titlebar-gauche,
+.titlebar-droite {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+  z-index: 1;
+}
+
+.titlebar-droite {
+  margin-left: auto;
+  gap: 4px;
+}
+
+.titlebar-bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  transition: background 0.15s ease, color 0.15s ease, transform var(--ressort-duree) var(--ressort);
+}
+
+.titlebar-bouton:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.titlebar-bouton:active {
+  transform: scale(0.92);
+  transition-duration: 0ms;
+}
+
+.titlebar-bouton.actif {
+  color: var(--accent-text);
 }
 
 .titlebar-center {
   display: flex;
   align-items: center;
-  gap: 8px;
-  -webkit-app-region: no-drag;
+  gap: 6px;
   min-width: 0;
-  overflow: hidden;
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  max-width: calc(100% - 180px);
+  max-width: calc(100% - 460px);
 }
 
 .titlebar-title {
@@ -54,11 +94,34 @@
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
+  min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 3px;
+  align-items: baseline;
+  gap: 6px;
+}
+
+/* Le dossier cède la place en premier : le nom de la note reste lisible */
+.titlebar-dossier {
+  color: var(--text-muted);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.titlebar-sep {
+  color: var(--text-muted);
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+
+.titlebar-nom {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+  max-width: 100%;
 }
 
 /* Pastille update (quand le banner est dismiss) */
@@ -335,6 +398,10 @@ body.is-resizing-sidebar * {
   transition-duration: 0ms;
 }
 
+.mobile-fab-center.seul {
+  left: 50%;
+}
+
 .mobile-fab-new {
   left: calc(50% + 27px);
   transform: translateX(-50%);
@@ -393,13 +460,38 @@ body.is-resizing-sidebar * {
   animation: popoverOut 0.15s ease forwards;
 }
 
-/* Desktop popover positioning: only tools popover appears on desktop */
-@media (min-width: 769px) {
-  .mobile-popover.from-center {
-    left: 50%;
-    width: 340px;
-    margin-left: -170px; /* half of width, avoids transform conflict with animation */
-  }
+/* Ordinateur : le menu Outils descend du bouton de la barre de titre */
+.mobile-popover.depuis-barre {
+  top: 54px;
+  bottom: auto;
+  right: 12px;
+  width: 340px;
+  max-height: calc(100vh - 80px);
+  transform-origin: top right;
+  animation: popoverDescend var(--ressort-duree) var(--ressort) forwards;
+}
+
+.mobile-popover.depuis-barre.closing {
+  animation: popoverRemonte 0.15s ease forwards;
+}
+
+.mobile-popover.depuis-barre .popover-arrow {
+  display: none;
+}
+
+.mobile-popover-backdrop.transparent {
+  background: transparent;
+}
+
+@keyframes popoverDescend {
+  0% { opacity: 0; transform: scale(0.94) translateY(-8px); }
+  30% { opacity: 1; }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes popoverRemonte {
+  from { opacity: 1; transform: scale(1) translateY(0); }
+  to { opacity: 0; transform: scale(0.96) translateY(-4px); }
 }
 
 /* Popover animations (shared desktop + mobile) */
@@ -760,14 +852,6 @@ body.is-resizing-sidebar * {
     height: 100%;
   }
 
-  .mobile-popover .sidebar-tabs {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    background: var(--surface);
-    border-bottom: 1px solid rgba(var(--accent-rgb), 0.1);
-  }
-
   /* ============================================ */
   /* POPOVER: RightSidebar content overrides       */
   /* ============================================ */
@@ -813,7 +897,6 @@ button,
 .mobile-tool-btn,
 .mobile-popover-header,
 .mobile-popover-close,
-.sidebar-tab,
 .file-tree-item {
   -webkit-user-select: none;
   user-select: none;
@@ -852,11 +935,6 @@ button,
   .file-tree-item:active {
     background: var(--highlight) !important;
     transition: background 0.1s ease;
-  }
-
-  /* Tighter tap targets for mobile */
-  .sidebar-tab {
-    min-height: 44px;
   }
 
   .file-tree-item {
@@ -1021,8 +1099,3 @@ button,
   cursor: not-allowed;
 }
 
-.titlebar-icone {
-  width: 26px;
-  padding: 0;
-  justify-content: center;
-}

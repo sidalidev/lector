@@ -6,6 +6,12 @@
 - Recent is back, under Tasks (and Recent notes in the command palette): the notes you opened, grouped by day with the time, newest first. The list stays on the device; Clear this list empties it, and a note that no longer exists leaves the list when you touch it.
 - With a sync chain (Mac and browser), Lector opens the note you had open last, as on the phone. With no note open, the empty screen now says to open a note instead of "Choose your source".
 - Mac: updates arrive on their own again. The update server still offered an old 1.x version, so 2.x apps never saw a newer one.
+- A calmer window on the Mac and in the browser: the round buttons that floated over the note and the list are gone. The title bar holds the note list button on the left, the folder and the note in the middle (Garden › Tomatoes, without ".md"), and History, Share, New note, Tools and Contents on the right. The version number moved to About. On the phone the round buttons stay, and Tools is there even with no note open.
+- A dot next to the note's name tells how sync is going: green when everything is sent, pulsing while a change leaves, "Offline" when notes wait for the network, "Not synced" when the locker refuses a note. Click it to open Sync.
+- The note list starts with Find a note, then Tasks, Recent and New note. Change source moved to Tools, and only shows for a folder you picked yourself: with a sync chain it led back to the same notes.
+- The command palette (Cmd+Shift+P) finds your notes by name too, and with nothing typed it offers the notes you opened last. Each shortcut sits on the right of its command, and a command that does not apply right now (Print with no note open) is not offered. New command: Search all notes (Cmd+Shift+F).
+- Mac: Cmd+N starts a new note.
+- One word for one thing: "note" everywhere, instead of file or document.
 
 ## 2.4.0 (2026-12-04)
 

@@ -4,6 +4,8 @@
  * et utilise le backend approprié
  */
 
+import { suivreEnvoi } from './etatSynchro';
+
 // Import dynamique pour éviter les erreurs sur Electron
 let Capacitor = null;
 let iCloudService = null;
@@ -366,7 +368,7 @@ class FileSystemService {
       const chaine = await import('./chaineWeb');
       try {
         const vault = await chaine.vaultWebChaine();
-        return await vault.ecrire(filePath.replace('cloud://', ''), content, options);
+        return await suivreEnvoi(vault.ecrire(filePath.replace('cloud://', ''), content, options));
       } catch (err) {
         await chaine.traiterErreurChaine(err);
         console.error('writeFile cloud error:', err);

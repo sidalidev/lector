@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useCallback, useRef, memo } from 'react';
-import { Folder, FolderOpen, FileText, Copy, Search, Home, Plus, CalendarCheck, ListPlus, History } from 'lucide-react';
+import { Folder, FolderOpen, FileText, Copy, Search, Plus, CalendarCheck, ListPlus, History, SquarePen } from 'lucide-react';
 import fileSystem from '../services/fileSystem';
 import normalizeSearch from '../utils/normalizeSearch';
 import { t } from '../services/i18n'
@@ -71,7 +71,7 @@ const FileTreeItem = memo(function FileTreeItem({ item, depth, isExpanded, isAct
   );
 });
 
-function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onReturnHome, onNewFile, refreshKey = 0, hidden = false, onOpenToday, onNewTask, todayActive = false, todayCount = 0, onOpenRecent, recentActive = false }) {
+function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewFile, refreshKey = 0, hidden = false, onOpenToday, onNewTask, todayActive = false, todayCount = 0, onOpenRecent, recentActive = false }) {
   const [files, setFiles] = useState([]);
   // Faux tant que la première liste n'est pas arrivée : on n'annonce pas
   // « aucune note » pendant qu'elles se chargent encore.
@@ -239,39 +239,7 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onRetu
 
   return (
     <aside className="sidebar" aria-label={t('sidebar.panel')} style={hidden ? { display: 'none' } : undefined}>
-      {/* Today : les tâches datées de toutes les notes, en tête de la navigation */}
-      {onOpenToday && rootDirPath && (
-        <div className="sidebar-today-row">
-          <button
-            className={`sidebar-today ${todayActive ? 'active' : ''}`}
-            onClick={onOpenToday}
-            aria-current={todayActive ? 'page' : undefined}
-          >
-            <CalendarCheck size={17} />
-            <span className="sidebar-today-label">{t('tasks.today')}</span>
-            {todayCount > 0 && <span className="sidebar-today-count">{todayCount}</span>}
-          </button>
-          {onNewTask && (
-            <button className="sidebar-today-add" onClick={onNewTask} title={t('tasks.newTask')} aria-label={t('tasks.newTask')}>
-              <ListPlus size={17} />
-            </button>
-          )}
-        </div>
-      )}
-      {/* Recent : les notes ouvertes dernièrement, sur cet appareil */}
-      {onOpenRecent && rootDirPath && (
-        <div className="sidebar-today-row">
-          <button
-            className={`sidebar-today ${recentActive ? 'active' : ''}`}
-            onClick={onOpenRecent}
-            aria-current={recentActive ? 'page' : undefined}
-          >
-            <History size={17} />
-            <span className="sidebar-today-label">{t('recent.title')}</span>
-          </button>
-        </div>
-      )}
-      {/* Quick file search */}
+      {/* Trouver une note par son nom (⌘P), en tête comme dans le Finder */}
       {files.length > 0 && (
         <div className="sidebar-quick-search">
           <Search size={14} className="sidebar-search-icon" />
@@ -280,6 +248,7 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onRetu
             type="text"
             className="sidebar-search-input"
             placeholder={t('sidebar.searchFile')}
+            aria-label={t('sidebar.searchFile')}
             value={quickSearchQuery}
             onChange={(e) => setQuickSearchQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -310,26 +279,50 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onRetu
         </div>
       )}
 
-      <div className="sidebar-tabs">
-        {onReturnHome && (
-          <button
-            className="sidebar-tab sidebar-home-btn"
-            onClick={onReturnHome}
-            title={t('sidebar.changeSource')}
-          >
-            <Home size={17} />
-          </button>
-        )}
-        {onNewFile && (
-          <button
-            className="sidebar-tab sidebar-new-btn"
-            onClick={onNewFile}
-            title={t('sidebar.newFile')}
-          >
-            <Plus size={17} />
-          </button>
-        )}
-      </div>
+      {rootDirPath && (onOpenToday || onOpenRecent || onNewFile) && (
+        <div className="sidebar-raccourcis">
+          {/* Tasks : les tâches datées de toutes les notes */}
+          {onOpenToday && (
+            <div className="sidebar-today-row">
+              <button
+                className={`sidebar-today ${todayActive ? 'active' : ''}`}
+                onClick={onOpenToday}
+                aria-current={todayActive ? 'page' : undefined}
+              >
+                <CalendarCheck size={16} />
+                <span className="sidebar-today-label">{t('tasks.today')}</span>
+                {todayCount > 0 && <span className="sidebar-today-count">{todayCount}</span>}
+              </button>
+              {onNewTask && (
+                <button className="sidebar-today-add" onClick={onNewTask} title={t('tasks.newTask')} aria-label={t('tasks.newTask')}>
+                  <ListPlus size={16} />
+                </button>
+              )}
+            </div>
+          )}
+          {/* Recent : les notes ouvertes dernièrement, sur cet appareil */}
+          {onOpenRecent && (
+            <div className="sidebar-today-row">
+              <button
+                className={`sidebar-today ${recentActive ? 'active' : ''}`}
+                onClick={onOpenRecent}
+                aria-current={recentActive ? 'page' : undefined}
+              >
+                <History size={16} />
+                <span className="sidebar-today-label">{t('recent.title')}</span>
+              </button>
+            </div>
+          )}
+          {onNewFile && (
+            <div className="sidebar-today-row">
+              <button className="sidebar-today sidebar-nouvelle" onClick={onNewFile} data-testid="nouvelle-note-liste">
+                <SquarePen size={16} />
+                <span className="sidebar-today-label">{t('sidebar.newFile')}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <nav className="sidebar-nav file-explorer">
         {files.length === 0 && !charge ? (

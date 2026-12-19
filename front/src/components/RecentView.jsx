@@ -18,7 +18,7 @@ function titreDuJour(ms, maintenant) {
   return jourLong.format(new Date(ms))
 }
 
-/** Dossier de la note, relatif au dossier des notes : « Formations / Conseiller IA ». */
+/** Dossier de la note, relatif au dossier des notes : « Jardin / Potager ». */
 function dossier(filePath, rootDirPath) {
   let rel = filePath
   if (rootDirPath && rel.startsWith(rootDirPath)) rel = rel.slice(rootDirPath.length)

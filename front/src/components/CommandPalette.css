@@ -28,11 +28,23 @@
   border-bottom: 1px solid var(--border);
 }
 
-.command-palette-prefix {
-  padding-left: 16px;
-  font-size: 15px;
+.command-palette-loupe {
+  margin-left: 16px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.command-palette-section + .command-palette-section {
+  margin-top: 2px;
+  padding-top: 2px;
+  border-top: 1px solid var(--border);
+}
+
+.command-palette-section-title {
+  padding: 8px 12px 4px;
+  font-size: 11.5px;
   font-weight: 600;
-  color: var(--accent-text);
+  color: var(--text-muted);
 }
 
 .command-palette-input {
@@ -93,6 +105,8 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
+  flex: 1;
+  min-width: 0;
 }
 
 .command-palette-label {
@@ -103,6 +117,9 @@
 .command-palette-desc {
   font-size: 11.5px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .command-palette-empty {
@@ -112,13 +129,24 @@
   font-size: 12.5px;
 }
 
+/* Raccourci : une pastille calée à droite */
 .command-palette-shortcut {
   margin-left: auto;
-  padding: 2px 8px;
-  border-radius: 8px;
+  padding: 2px 7px;
+  min-width: 22px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
   background: var(--bg-secondary);
   color: var(--text-muted);
-  font-family: inherit;
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-align: center;
   flex-shrink: 0;
+}
+
+.command-palette-item.selected .command-palette-shortcut {
+  color: var(--text-secondary);
+  border-color: rgba(var(--accent-rgb), 0.3);
 }
