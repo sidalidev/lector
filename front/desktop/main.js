@@ -396,6 +396,26 @@ ipcMain.handle('bureau:imprimer-livret', (event) => {
     )
   })
 })
+// Livret en PDF : les mêmes feuilles que l'impression, enregistrées où
+// l'utilisateur choisit (Documents par défaut), puis montrées dans le Finder.
+ipcMain.handle('bureau:pdf-livret', async (event, nom) => {
+  if (!depuisInterface(event)) return refus
+  try {
+    const pdf = await event.sender.printToPDF({ printBackground: true, preferCSSPageSize: true, landscape: true, pageSize: 'A4', margins: { top: 0, bottom: 0, left: 0, right: 0 } })
+    const propre = String(nom || 'Booklet').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Booklet'
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      defaultPath: path.join(app.getPath('documents'), `${propre} - booklet.pdf`),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    })
+    if (canceled || !filePath) return { ok: false, code: 'CANCELED' }
+    await fs.promises.writeFile(filePath, pdf)
+    shell.showItemInFolder(filePath)
+    return { ok: true }
+  } catch (err) {
+    debugLog('Booklet PDF: ' + err.message)
+    return { ok: false, code: 'FAILED' }
+  }
+})
 // La fenêtre utilise une autre clé que le dossier : ses mots restent en mémoire
 // (jamais sur le disque) jusqu'à ce que l'utilisateur choisisse, dans le menu,
 // de passer le dossier sur cette clé, ou que l'app quitte.

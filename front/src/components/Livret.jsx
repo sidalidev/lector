@@ -1,0 +1,310 @@
+import { useEffect, useState } from 'react'
+import { createPortal, flushSync } from 'react-dom'
+import { createRoot } from 'react-dom/client'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { ChevronLeft, ChevronRight, FileDown, Printer, X } from 'lucide-react'
+import { t } from '../services/i18n'
+import { dossierDeLaNote, texteDuDossier } from '../services/livretDossier'
+import './Livret.css'
+
+// Livret : la note ouverte, ou tout son dossier, en petit livre A5 à feuilleter
+// (couverture, sommaire, chapitres sur les pages de droite, numéros dans les
+// coins extérieurs, titres courants), puis imprimé en A4 paysage, deux pages par
+// côté, dans l'ordre d'un livret à plier et agrafer ou coudre. La mise en pages
+// se fait avec des colonnes CSS : chaque page est une colonne de la note.
+
+// A5 à 96 dpi, marges de livre (la marge côté reliure est la plus large).
+const PAGE_W = 559, PAGE_H = 794
+const M_HAUT = 68, M_BAS = 76, M_INT = 68, M_EXT = 45
+const FLUX_W = PAGE_W - M_INT - M_EXT, FLUX_H = PAGE_H - M_HAUT - M_BAS
+const MAX_SOMMAIRE = 24
+const RELIURE_KEY = 'lector-livret-reliure'
+
+// Les emojis sortent en gris à l'impression : retirés des titres courants, du sommaire et de la couverture.
+const sansEmoji = (txt) => String(txt).replace(/[\p{Extended_Pictographic}️‍]/gu, '').replace(/\s+/g, ' ').trim()
+
+// Découpe le texte en pages. Ajoute une page blanche avant chaque chapitre qui
+// tomberait à gauche, et relève chapitres, sections et sommaire avec leur page.
+function paginer(texte) {
+  // Le Markdown en HTML : rendu hors écran, de façon synchrone, puis relu.
+  const source = document.createElement('div')
+  const racine = createRoot(source)
+  flushSync(() => racine.render(<ReactMarkdown remarkPlugins={[remarkGfm]}>{texte}</ReactMarkdown>))
+  const html = source.innerHTML
+  racine.unmount()
+  const m = document.createElement('div')
+  m.className = 'lv-flux lv-mesure'
+  m.style.cssText = `width:${FLUX_W}px;height:${FLUX_H}px`
+  m.innerHTML = html
+  document.body.appendChild(m)
+  const page = (el) => Math.floor((el.offsetLeft + 1) / FLUX_W)
+  try {
+    // Un chapitre (titre 1) commence à droite : page de contenu paire (la page 3 du livre est la 0).
+    for (let garde = 0; garde < 60; garde++) {
+      const mauvais = [...m.querySelectorAll('h1')].find((h) => page(h) % 2 === 1)
+      if (!mauvais) break
+      const vide = document.createElement('div')
+      vide.className = 'lv-vide'
+      mauvais.parentNode.insertBefore(vide, mauvais)
+    }
+    const nb = Math.max(1, Math.ceil((m.scrollWidth - 1) / FLUX_W))
+    const h1 = [...m.querySelectorAll('h1')]
+    // Un seul titre 1 : c'est le titre de la note, les sections (titres 2) font office de chapitres.
+    const [haut, bas] = h1.length > 1 ? ['H1', 'H2'] : ['H2', 'H3']
+    const sections = [...m.querySelectorAll(haut)].map((h) => ({ page: page(h), titre: sansEmoji(h.textContent) }))
+    let entrees = [...m.querySelectorAll(`${haut}, ${bas}`)]
+      .map((h) => ({ niveau: h.tagName === haut ? 1 : 2, titre: sansEmoji(h.textContent), page: page(h) + 3 }))
+      .filter((e) => e.titre)
+    if (entrees.length > MAX_SOMMAIRE) entrees = entrees.filter((e) => e.niveau === 1)
+    return {
+      html: m.innerHTML,
+      nb,
+      sections,
+      debuts: h1.map((h) => page(h)),
+      titre: sansEmoji(h1[0]?.textContent || ''),
+      entrees: entrees.slice(0, MAX_SOMMAIRE),
+    }
+  } finally {
+    m.remove()
+  }
+}
+
+function construirePages(texte, nom, titreImpose) {
+  const { html, nb, sections, debuts, titre, entrees } = paginer(texte)
+  const pages = [{ type: 'couverture' }, entrees.length ? { type: 'sommaire', entrees } : { type: 'vide' }]
+  for (let k = 0; k < nb; k++) {
+    const sec = sections.filter((c) => c.page <= k).pop()
+    // Pas de titre courant sur la page où commence un chapitre : son grand titre suffit.
+    pages.push({ type: 'texte', k, chapitre: sec?.titre || '', debut: debuts.includes(k) })
+  }
+  while (pages.length % 4) pages.push({ type: 'vide' })
+  // La couverture et le titre courant de gauche : le titre imposé (dossier), sinon le premier titre de la note.
+  return { pages, html, titre: sansEmoji(titreImpose || '') || titre || sansEmoji(nom) }
+}
+
+function Page({ numero, page, html, nom }) {
+  const droite = numero % 2 === 1
+  const marges = { paddingTop: M_HAUT, paddingBottom: M_BAS, paddingLeft: droite ? M_INT : M_EXT, paddingRight: droite ? M_EXT : M_INT }
+  if (page.type === 'couverture') {
+    return <div className="lv-page lv-couv"><h1>{nom}</h1><div className="lv-filet" /></div>
+  }
+  if (page.type === 'vide') return <div className="lv-page" />
+  if (page.type === 'sommaire') {
+    return (
+      <div className="lv-page" style={marges}>
+        <div className="lv-sommaire">
+          <h2>{t('booklet.contents')}</h2>
+          <ol>
+            {page.entrees.map((e, i) => (
+              <li key={i} className={`n${e.niveau}`}>
+                <span className="lv-som-titre">{e.titre}</span>
+                <span className="lv-som-points" />
+                <span className="lv-som-page">{e.page}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="lv-page" style={marges}>
+      {!page.debut && <div className={`lv-titre-courant ${droite ? 'droite' : 'gauche'}`}>{droite ? page.chapitre : nom}</div>}
+      <div className="lv-fenetre" style={{ width: FLUX_W, height: FLUX_H }}>
+        <div className="lv-flux" style={{ width: FLUX_W, height: FLUX_H, transform: `translateX(${-page.k * FLUX_W}px)` }}
+          dangerouslySetInnerHTML={{ __html: html }} />
+      </div>
+      <div className={`lv-numero ${droite ? 'droite' : 'gauche'}`}>{numero}</div>
+    </div>
+  )
+}
+
+// Les feuilles telles qu'elles sortent de l'imprimante : A4 paysage, recto puis verso,
+// deux pages côte à côte (imposition d'un livret). Rendues hors de l'application
+// (dans <body>) pour que la feuille @media print n'imprime qu'elles.
+// Le recto verso par défaut des imprimantes (macOS « On », Chrome) retourne la
+// feuille par le bord long : les versos sont donc tournés de 180° pour que le
+// livret se lise à l'endroit sans toucher au réglage.
+function Impression({ pages, html, nom, reliure }) {
+  const n = pages.length
+  const faces = []
+  for (let k = 0; k < n / 4; k++) {
+    faces.push([n - 1 - 2 * k, 2 * k])     // recto : dernière | première
+    faces.push([2 * k + 1, n - 2 - 2 * k]) // verso : deuxième | avant-dernière
+  }
+  return createPortal(
+    <div className="lv-impr">
+      {faces.map(([g, d], i) => (
+        <div key={i} className={`lv-impr-face${i % 2 ? ' verso' : ''}`}>
+          <Page numero={g + 1} page={pages[g]} html={html} nom={nom} />
+          <Page numero={d + 1} page={pages[d]} html={html} nom={nom} />
+          {/* Repères de pli en haut et en bas. Agrafes : deux repères sur le pli,
+              à l'extérieur du livret (recto de la première feuille), cachés par les
+              agrafes. Couture : trois trous au milieu du livret (dernier verso). */}
+          <i className="lv-pli haut" /><i className="lv-pli bas" />
+          {reliure === 'agrafes' && i === 0 && <><i className="lv-agrafage haut" /><i className="lv-agrafage bas" /></>}
+          {reliure === 'couture' && i === faces.length - 1 && <><i className="lv-trou haut" /><i className="lv-trou milieu" /><i className="lv-trou bas" /></>}
+        </div>
+      ))}
+    </div>,
+    document.body,
+  )
+}
+
+export default function Livret({ texte, nom, filePath, rootDirPath, onClose }) {
+  const [mode, setMode] = useState('note')
+  const [dossier, setDossier] = useState(null)
+  const [reliure, setReliure] = useState(() => (localStorage.getItem(RELIURE_KEY) === 'couture' ? 'couture' : 'agrafes'))
+  const [mise, setMise] = useState(null)
+
+  // Le dossier de la note : proposé quand il contient au moins deux notes.
+  useEffect(() => {
+    let annule = false
+    dossierDeLaNote(filePath, rootDirPath).then((d) => { if (!annule) setDossier(d) }).catch(() => {})
+    return () => { annule = true }
+  }, [filePath, rootDirPath])
+
+  // La mise en pages rend un autre arbre : elle se fait après le rendu, jamais pendant,
+  // et après le chargement des polices, pour mesurer le texte tel qu'il sera imprimé.
+  useEffect(() => {
+    let annule = false
+    setMise(null)
+    const polices = ['400 13.5px Figtree', 'italic 400 13.5px Figtree', '700 13.5px Figtree', '700 24px "Bricolage Grotesque"', '800 34px "Bricolage Grotesque"', '400 11px "JetBrains Mono Variable"']
+    ;(async () => {
+      await Promise.all(polices.map((p) => document.fonts.load(p).catch(() => null)))
+      let source = texte
+      let titreImpose = null
+      if (mode === 'dossier' && dossier) {
+        source = await texteDuDossier(dossier)
+        titreImpose = dossier.nom
+      }
+      if (!annule) setMise(construirePages(source, nom, titreImpose))
+    })()
+    return () => { annule = true }
+  }, [texte, nom, mode, dossier])
+
+  const choisirReliure = (r) => {
+    setReliure(r)
+    try { localStorage.setItem(RELIURE_KEY, r) } catch { /* rien */ }
+  }
+
+  return (
+    <div className="lv-fond" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <button className="lv-fermer" onClick={onClose} aria-label={t('booklet.close')}><X size={20} /></button>
+      <div className="lv-choix">
+        {dossier && (
+          <div className="lv-seg" role="group">
+            <button className={mode === 'note' ? 'actif' : ''} onClick={() => setMode('note')}>{t('booklet.thisNote')}</button>
+            <button className={mode === 'dossier' ? 'actif' : ''} onClick={() => setMode('dossier')}>{t('booklet.thisFolder', { n: dossier.chemins.length })}</button>
+          </div>
+        )}
+        <div className="lv-seg" role="group">
+          <button className={reliure === 'agrafes' ? 'actif' : ''} onClick={() => choisirReliure('agrafes')}>{t('booklet.staples')}</button>
+          <button className={reliure === 'couture' ? 'actif' : ''} onClick={() => choisirReliure('couture')}>{t('booklet.sewing')}</button>
+        </div>
+      </div>
+      {mise
+        ? <Livre key={`${mode}-${mise.pages.length}-${mise.titre}`} mise={mise} reliure={reliure} onClose={onClose} />
+        : <div className="lv-attente">{t('booklet.preparing')}</div>}
+    </div>
+  )
+}
+
+function Livre({ mise, reliure, onClose }) {
+  const { pages, html, titre: nom } = mise
+  const L = pages.length / 2
+  const S = pages.length / 4
+  const [echelle, setEchelle] = useState(1)
+  const [tournees, setTournees] = useState(0)
+  const [sortie, setSortie] = useState(null) // 'print' | 'pdf' pendant l'impression
+  const desktop = !!window.lectorDesktop
+
+  useEffect(() => {
+    const maj = () => setEchelle(Math.min((window.innerWidth * 0.92) / (PAGE_W * 2), (window.innerHeight - 230) / PAGE_H, 1.3))
+    maj()
+    window.addEventListener('resize', maj)
+    return () => window.removeEventListener('resize', maj)
+  }, [])
+
+  const aller = (n) => setTournees(Math.max(0, Math.min(L, n)))
+  useEffect(() => {
+    const touche = (e) => {
+      if (e.key === 'Escape') onClose()
+      else if (e.key === 'ArrowRight') aller(tournees + 1)
+      else if (e.key === 'ArrowLeft') aller(tournees - 1)
+    }
+    window.addEventListener('keydown', touche)
+    return () => window.removeEventListener('keydown', touche)
+  })
+
+  // Imprimer ou enregistrer en PDF : les feuilles sont dessinées d'abord, puis Lector
+  // (sur le Mac) ou le navigateur prend la main.
+  const sortir = (genre) => {
+    setSortie(genre)
+    let fini = false
+    const fin = () => {
+      if (fini) return
+      fini = true
+      window.removeEventListener('afterprint', fin)
+      document.body.classList.remove('lv-imprime')
+      setSortie(null)
+    }
+    setTimeout(async () => {
+      document.body.classList.add('lv-imprime')
+      const bureau = window.lectorDesktop
+      const viaBureau = genre === 'pdf' ? bureau?.pdfLivret : bureau?.imprimerLivret
+      if (viaBureau) {
+        try { await viaBureau(nom) } finally { fin() }
+        return
+      }
+      window.addEventListener('afterprint', fin)
+      window.print()
+      setTimeout(fin, 120000)
+    }, 400)
+  }
+
+  const decalage = tournees === 0 ? -0.5 : tournees === L ? 0.5 : 0
+  const info = tournees === 0 ? t('booklet.cover')
+    : tournees === L ? t('booklet.end')
+    : t('booklet.pages', { left: tournees * 2, right: tournees * 2 + 1 })
+
+  return (
+    <>
+      <div style={{ width: PAGE_W * 2 * echelle, height: PAGE_H * echelle, marginTop: 40 }}>
+        <div className="lv-echelle" style={{ transform: `scale(${echelle})` }}>
+          <div className="lv-scene">
+            <div className="lv-livre" style={{ transform: `translateX(${decalage * PAGE_W}px)` }}>
+              {Array.from({ length: L }, (_, i) => {
+                const tournee = i < tournees
+                return (
+                  <div key={i} className={`lv-feuille${tournee ? ' tournee' : ''}`} style={{ zIndex: tournee ? i + 1 : L - i }}
+                    onClick={() => aller(tournee ? i : i + 1)}>
+                    <div className="lv-face avant">
+                      <Page numero={2 * i + 1} page={pages[2 * i]} html={html} nom={nom} />
+                      {i === 0 && reliure === 'agrafes' && <><i className="lv-agrafage-3d haut" /><i className="lv-agrafage-3d bas" /></>}
+                    </div>
+                    <div className="lv-face arriere"><Page numero={2 * i + 2} page={pages[2 * i + 1]} html={html} nom={nom} /></div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="lv-barre">
+        <button onClick={() => aller(tournees - 1)} disabled={tournees === 0} aria-label={t('booklet.prev')}><ChevronLeft size={20} /></button>
+        <span className="lv-info">{info}</span>
+        <button onClick={() => aller(tournees + 1)} disabled={tournees === L} aria-label={t('booklet.next')}><ChevronRight size={20} /></button>
+        <button className="lv-imprimer" onClick={() => sortir('print')} disabled={!!sortie}><Printer size={16} />{t('booklet.print')}</button>
+        <button className="lv-texte" onClick={() => sortir('pdf')} disabled={!!sortie}><FileDown size={16} />{t('booklet.savePdf')}</button>
+      </div>
+      <div className="lv-sous">
+        {t('booklet.sheets', { pages: pages.length, sheets: S })} · {t('booklet.printHint')}
+        <br />
+        {sortie === 'pdf' && !desktop ? t('booklet.pdfWeb') : t(reliure === 'couture' ? 'booklet.bindSewing' : 'booklet.bindStaples')}
+      </div>
+      {sortie && <Impression pages={pages} html={html} nom={nom} reliure={reliure} />}
+    </>
+  )
+}

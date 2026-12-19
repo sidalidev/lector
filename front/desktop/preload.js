@@ -16,5 +16,7 @@ if (ORIGINE && window.location.origin === ORIGINE) {
     garderChaine: (mots) => ipcRenderer.invoke('bureau:garder', mots),
     /** Imprime le livret affiché : fenêtre d'impression déjà réglée (A4 paysage, recto verso sur le bord court). */
     imprimerLivret: () => ipcRenderer.invoke('bureau:imprimer-livret'),
+    /** Enregistre le livret affiché en PDF (feuilles A4 prêtes à imprimer), où l'utilisateur choisit. */
+    pdfLivret: (nom) => ipcRenderer.invoke('bureau:pdf-livret', nom),
   })
 }

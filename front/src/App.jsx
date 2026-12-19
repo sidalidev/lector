@@ -31,7 +31,7 @@ const ReadingRuler = lazy(() => import('./components/ReadingRuler'));
 
 // Chargés uniquement quand utilisés
 const SearchBar = lazy(() => import('./components/SearchBar'));
-const LivretSimulation = lazy(() => import('./components/LivretSimulation'));
+const Livret = lazy(() => import('./components/Livret'));
 const CommandPalette = lazy(() => import('./components/CommandPalette'));
 const GlobalSearch = lazy(() => import('./components/GlobalSearch'));
 const ChaineSync = lazy(() => import('./components/ChaineSync'));
@@ -435,7 +435,7 @@ function App() {
     if (!currentDocRef.current) return;
     setMobilePopover(null);
     const doc = currentDocRef.current;
-    setLivret({ texte: lireTexte(), nom: String(doc.name || doc.path || '').split('/').pop().replace(/\.md$/i, '') });
+    setLivret({ texte: lireTexte(), nom: String(doc.fileName || doc.name || doc.path || '').split('/').pop().replace(/\.md$/i, ''), filePath: doc.filePath });
   };
 
   // Cmd+P: open the sidebar if needed, then put the cursor in its file search
@@ -1242,7 +1242,7 @@ function App() {
       )}
 
       {/* À propos */}
-      {livret && <Suspense fallback={null}><LivretSimulation texte={livret.texte} nom={livret.nom} onClose={() => setLivret(null)} /></Suspense>}
+      {livret && <Suspense fallback={null}><Livret texte={livret.texte} nom={livret.nom} filePath={livret.filePath} rootDirPath={rootDirPath} onClose={() => setLivret(null)} /></Suspense>}
       {showAbout && <Suspense fallback={null}><AboutPanel onClose={() => setShowAbout(false)} /></Suspense>}
 
       {/* Synchronisation */}
