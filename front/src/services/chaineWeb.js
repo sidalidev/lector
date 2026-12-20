@@ -48,6 +48,9 @@ function surveillerReseau(vault) {
  */
 export const EVENEMENT_CHANGEMENT = 'lector-chaine-change'
 
+/** Événement window : cette page vient d'écrire une note du casier (detail.chemin, « cloud://… »). */
+export const EVENEMENT_ECRITURE = 'lector-chaine-ecrite'
+
 function annoncer(docId) {
   window.dispatchEvent(new CustomEvent(EVENEMENT_CHANGEMENT, { detail: { docId } }))
 }
@@ -415,6 +418,9 @@ export async function vaultWebChaine() {
   if (!cles) throw new ErreurChaine(409, 'NO_CHAIN', '')
   if (session?.chainId !== cles.id) {
     const vault = new VaultWebChaine({ client: client(cles), cles, attente: fileDAttente(cles.id), copie: copieHorsLigne(cles.id) })
+    vault.surEcriture = (chemin) => {
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(EVENEMENT_ECRITURE, { detail: { chemin: `cloud://${chemin}` } }))
+    }
     session = { chainId: cles.id, vault }
     surveillerReseau(vault)
     suivreLeDirect(vault)

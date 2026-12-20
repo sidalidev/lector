@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
-import { FileText } from 'lucide-react'
+import { FileText, FilePlus } from 'lucide-react'
 import { t } from '../services/i18n'
 import './TodayView.css'
 import './RecentView.css'
 
 const heure = new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit', hour12: false })
 const jourLong = new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long' })
+const jourCourt = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' })
 
 const debutDuJour = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 
@@ -27,8 +28,19 @@ function dossier(filePath, rootDirPath) {
   return parties.join(' / ')
 }
 
-// Historique des notes ouvertes, groupé par jour, les plus récentes d'abord.
-export default function RecentView({ recents, rootDirPath, currentFilePath, onOpen, onClear }) {
+const nomDe = (chemin) => (chemin.split('/').pop() || '').replace(/\.(md|markdown)$/i, '')
+
+/** L'heure si c'est aujourd'hui, sinon le jour : « 18:06 », « 18 Dec ». */
+function arriveeLe(ms) {
+  const d = new Date(ms)
+  return debutDuJour(d) === debutDuJour(new Date()) ? heure.format(d) : jourCourt.format(d)
+}
+
+// En tête, les notes arrivées d'ailleurs (autre appareil, autre programme) et
+// pas encore ouvertes ici ; puis l'historique des notes ouvertes, groupé par
+// jour, les plus récentes d'abord.
+export default function RecentView({ recents, arrivees = [], rootDirPath, currentFilePath, onOpen, onClear }) {
+  const nouvelles = useMemo(() => arrivees.filter((a) => !rootDirPath || a.chemin.startsWith(rootDirPath)), [arrivees, rootDirPath])
   const groupes = useMemo(() => {
     const maintenant = new Date()
     const parJour = []
@@ -51,7 +63,24 @@ export default function RecentView({ recents, rootDirPath, currentFilePath, onOp
             <p className="today-date">{t('recent.subtitle')}</p>
           </div>
         </header>
-        {groupes.length === 0 && <p className="recent-empty">{t('recent.empty')}</p>}
+        {nouvelles.length > 0 && (
+          <section className="today-section">
+            <h2 className="today-section-title">{t('recent.arrived')}<span className="recent-count">{nouvelles.length}</span></h2>
+            <ul className="today-list">
+              {nouvelles.map((a) => (
+                <li key={a.chemin} className="today-task recent-item">
+                  <FilePlus size={18} className="recent-icon recent-icon-new" aria-hidden="true" />
+                  <button className="today-task-body" onClick={() => onOpen(a.chemin)}>
+                    <span className="today-task-text">{nomDe(a.chemin)}</span>
+                    {dossier(a.chemin, rootDirPath) && <span className="recent-folder">{dossier(a.chemin, rootDirPath)}</span>}
+                  </button>
+                  <span className="recent-time">{arriveeLe(a.le)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {groupes.length === 0 && nouvelles.length === 0 && <p className="recent-empty">{t('recent.empty')}</p>}
         {groupes.map((g) => (
           <section key={g.titre} className="today-section">
             <h2 className="today-section-title">{g.titre}</h2>
@@ -69,7 +98,7 @@ export default function RecentView({ recents, rootDirPath, currentFilePath, onOp
             </ul>
           </section>
         ))}
-        {groupes.length > 0 && (
+        {(groupes.length > 0 || nouvelles.length > 0) && (
           <button className="recent-clear" onClick={onClear}>{t('recent.clear')}</button>
         )}
       </div>

@@ -51,10 +51,11 @@ async function notifications() {
 
 // --- État partagé (page Tasks, barre latérale) ---
 // autres : pour chaque note qui a des tâches, son nombre de lignes de texte
-// (une note surtout faite de cases est une liste). chemins : toutes les notes
-// du vault, ou null si la liste n'est pas connue.
+// (une note surtout faite de cases est une liste). dates : son dernier
+// changement (ms), quand le vault le donne. chemins : toutes les notes du
+// vault, ou null si la liste n'est pas connue.
 
-let etat = { root: null, taches: [], autres: {}, chemins: null, pret: false, complet: true, maj: 0 }
+let etat = { root: null, taches: [], autres: {}, dates: {}, chemins: null, pret: false, complet: true, maj: 0 }
 const abonnes = new Set()
 
 export function etatTaches() { return etat }
@@ -96,19 +97,21 @@ async function enParallele(elements, fn) {
   await Promise.all(Array.from({ length: Math.min(PARALLELE, elements.length) }, travailleur))
 }
 
-const RIEN = { taches: [], autres: {}, chemins: null, complet: false }
+const RIEN = { taches: [], autres: {}, dates: {}, chemins: null, complet: false }
 
 /** Tâches et lignes de texte des notes lues, note après note. */
 function releve() {
   const taches = []
   const autres = {}
-  const lire = (contenu, chemin) => {
+  const dates = {}
+  const lire = (contenu, chemin, date = null) => {
     const r = resumerNote(contenu, chemin)
     if (!r.taches.length) return
     taches.push(...r.taches)
     autres[chemin] = r.autres
+    if (Number.isFinite(date)) dates[chemin] = date
   }
-  return { taches, autres, lire }
+  return { taches, autres, dates, lire }
 }
 
 /**
@@ -122,9 +125,9 @@ export async function collecterTaches(root) {
   if (fileSystem.isElectron() && window.electron?.taches && !root.includes('://')) {
     const r = await window.electron.taches.collecter(root)
     if (!r?.ok) return RIEN
-    const { taches, autres, lire } = releve()
+    const { taches, autres, dates, lire } = releve()
     for (const n of r.notes) lire(n.content, n.path)
-    return { taches, autres, chemins: null, complet: r.complet !== false }
+    return { taches, autres, dates, chemins: null, complet: r.complet !== false }
   }
 
   // Vault de la chaîne (navigateur, téléphone) : lu sur le relais, déchiffré ici.
@@ -134,16 +137,16 @@ export async function collecterTaches(root) {
     try {
       const vault = await chaine.vaultWebChaine()
       const liste = (await vault.lister()).filter((d) => estMarkdown(d.chemin))
-      const { taches, autres, lire } = releve()
+      const { taches, autres, dates, lire } = releve()
       let complet = true
       await enParallele(liste, async (d) => {
         try {
-          lire(await vault.lireTexte(d.chemin), `cloud://${d.chemin}`)
+          lire(await vault.lireTexte(d.chemin), `cloud://${d.chemin}`, Date.parse(d.mtime))
         } catch {
           complet = false
         }
       })
-      return { taches, autres, chemins: liste.map((d) => `cloud://${d.chemin}`), complet }
+      return { taches, autres, dates, chemins: liste.map((d) => `cloud://${d.chemin}`), complet }
     } catch (err) {
       await chaine.traiterErreurChaine(err)
       return RIEN
@@ -151,14 +154,14 @@ export async function collecterTaches(root) {
   }
 
   const chemins = aplatir(await fileSystem.listDirectoryFiles(root))
-  const { taches, autres, lire } = releve()
+  const { taches, autres, dates, lire } = releve()
   let complet = chemins.length > 0
   await enParallele(chemins, async (chemin) => {
     const contenu = await lireNote(chemin)
     if (typeof contenu !== 'string') { complet = false; return }
     lire(contenu, chemin)
   })
-  return { taches, autres, chemins, complet }
+  return { taches, autres, dates, chemins, complet }
 }
 
 // --- Relecture (une à la fois) ---
@@ -175,11 +178,11 @@ export function actualiser(root) {
     return enCours
   }
   enCours = (async () => {
-    if (etat.root !== root) publier({ root, taches: [], autres: {}, chemins: null, pret: false })
+    if (etat.root !== root) publier({ root, taches: [], autres: {}, dates: {}, chemins: null, pret: false })
     try {
-      const { taches, autres, chemins, complet } = await collecterTaches(root)
+      const { taches, autres, dates, chemins, complet } = await collecterTaches(root)
       if (etat.root !== root) return
-      publier({ taches, autres, chemins, pret: true, complet })
+      publier({ taches, autres, dates, chemins, pret: true, complet })
       if (complet) await (android() ? programmerAndroid(root, taches) : programmer(rappelsAProgrammer(taches, Date.now())))
     } catch (err) {
       console.warn('[Lector] Reminders not refreshed:', err?.message || err)
@@ -204,7 +207,7 @@ export function actualiserBientot(root, delai = 1500) {
 
 /** Oublie les tâches d'un vault fermé. */
 export function oublier() {
-  publier({ root: null, taches: [], autres: {}, chemins: null, pret: false, complet: true })
+  publier({ root: null, taches: [], autres: {}, dates: {}, chemins: null, pret: false, complet: true })
 }
 
 // --- Permissions ---
@@ -406,10 +409,16 @@ export function noteEcrite(chemin, contenu) {
   if (!etat.root || !chemin || typeof contenu !== 'string') return
   const r = resumerNote(contenu, chemin)
   const autres = { ...etat.autres }
-  if (r.taches.length) autres[chemin] = r.autres
-  else delete autres[chemin]
+  const dates = { ...etat.dates }
+  if (r.taches.length) {
+    autres[chemin] = r.autres
+    dates[chemin] = Date.now()
+  } else {
+    delete autres[chemin]
+    delete dates[chemin]
+  }
   const chemins = etat.chemins && !etat.chemins.includes(chemin) ? [...etat.chemins, chemin] : etat.chemins
-  publier({ taches: [...etat.taches.filter((x) => x.chemin !== chemin), ...r.taches], autres, chemins })
+  publier({ taches: [...etat.taches.filter((x) => x.chemin !== chemin), ...r.taches], autres, dates, chemins })
 }
 
 /**

@@ -57,6 +57,8 @@ export class VaultWebChaine {
     this.clairs = new Map(); // docId → { sha256, clair } : cache de la session, jamais écrit ailleurs qu'en mémoire
     this.indechiffrables = 0;
     this.serveur = null; // { bytesUsed, quotaBytes, maxDocBytes, maxDocs } du dernier manifeste
+    // Appelée avec le chemin de chaque note que cette session écrit (même gardée hors ligne).
+    this.surEcriture = null;
   }
 
   /** Liste les documents markdown vivants : [{ chemin, docId, size, mtime }]. */
@@ -310,6 +312,7 @@ export class VaultWebChaine {
    */
   async ecrire(chemin, contenu, { surConflit = null } = {}) {
     if (!estMarkdown(chemin)) throw new ErreurChaine(400, "NOT_MARKDOWN", "");
+    this.surEcriture?.(chemin);
     const docId = await docIdAvec(this.cles, chemin);
     const clair = typeof contenu === "string" ? new TextEncoder().encode(contenu) : new Uint8Array(contenu);
     // maxDocBytes limite le clair (le bloc fait SURCOUT_ENVELOPPE octets de plus).

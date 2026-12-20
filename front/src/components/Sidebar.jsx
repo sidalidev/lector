@@ -71,7 +71,7 @@ const FileTreeItem = memo(function FileTreeItem({ item, depth, isExpanded, isAct
   );
 });
 
-function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewFile, refreshKey = 0, hidden = false, onOpenToday, onNewTask, todayActive = false, todayCount = 0, onOpenRecent, recentActive = false }) {
+function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewFile, refreshKey = 0, hidden = false, onOpenToday, onNewTask, todayActive = false, todayCount = 0, onOpenRecent, recentActive = false, recentCount = 0 }) {
   const [files, setFiles] = useState([]);
   // Faux tant que la première liste n'est pas arrivée : on n'annonce pas
   // « aucune note » pendant qu'elles se chargent encore.
@@ -310,6 +310,7 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewF
               >
                 <History size={16} />
                 <span className="sidebar-today-label">{t('recent.title')}</span>
+                {recentCount > 0 && <span className="sidebar-today-count" title={t('recent.arrived')}>{recentCount}</span>}
               </button>
             </div>
           )}

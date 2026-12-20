@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.2 (2026-12-20)
+
+- Recent, Just arrived: a note created somewhere else (another device, or another app that writes into your folder) shows at the top of Recent until you open it, a week at most, and Recent in the note list counts them. The list stays on the device, like the rest of Recent.
+- Tasks: lists come most recent first. A list untouched for two months waits under Older lists, and a list with nothing left to do leaves the page.
+- Tasks: a task shows three lines at most on a card, without its Markdown marks (bold, links); reminders and the Android widget show the same clean text.
+
 ## 2.4.1 (2026-12-20)
 
 - Tasks, as a board of cards: after your reminders (Overdue, Today, Next 7 days), the Inbox and every note made mostly of checkboxes show as a card, wherever the note lives. A card shows the first open tasks of its note, checks them right there, and its field adds a line to the note; the tasks checked today stay under the others, to uncheck. New list (on the page, or in the command palette) starts a note in the Lists folder. Touch a title to open the note.

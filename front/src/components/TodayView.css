@@ -128,6 +128,26 @@
   color: var(--text-muted);
 }
 
+/* Les listes qui n'ont pas bougé depuis deux mois, repliées sous les autres. */
+.tasks-older {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin: 12px 0 4px;
+  padding: 0 10px 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.tasks-older:active { opacity: 0.7; }
+.tasks-older-count { font-weight: 500; font-variant-numeric: tabular-nums; opacity: 0.8; }
+
 /* Une grille, pas des colonnes : cocher ou ajouter ne déplace aucune carte. */
 .tasks-board {
   display: grid;
@@ -257,7 +277,14 @@ button.task-card-title:active { opacity: 0.7; }
 .today-task + .today-task { border-top: 1px solid var(--border); }
 .task-card .today-task { min-height: 44px; padding: 0 12px 0 4px; border-top: none; }
 .task-card .today-task-body { padding: 8px 4px; }
-.task-card .today-task-text { font-size: 15.5px; }
+/* Sur une carte, une tâche tient en trois lignes : la suite se lit dans la note. */
+.task-card .today-task-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 15.5px;
+}
 .today-task.pending { opacity: 0.55; }
 .today-task.pending .today-task-body { cursor: default; }
 

@@ -65,6 +65,25 @@ function lireJour(match) {
   return dateValide(a, m, j) ? `${match[1]}-${match[2]}-${match[3]}` : null
 }
 
+/**
+ * Le texte d'une tâche sans sa syntaxe Markdown en ligne : gras, italique,
+ * barré, code, liens et liens entre notes. C'est ce texte qu'on affiche sur
+ * une carte, dans une notification ou dans le widget.
+ */
+export function texteLisible(texte) {
+  return String(texte ?? '')
+    .replace(/!?\[([^\]]*)\]\((?:[^()]|\([^)]*\))*\)/g, '$1')
+    .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, '$1')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, '$2')
+    .replace(/(?<![\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])/g, '$1')
+    .replace(/(?<![\w_])_(?=\S)([^_]+?)(?<=\S)_(?![\w_])/g, '$1')
+    .replace(/~~(?=\S)(.+?)(?<=\S)~~/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 /** Analyse une ligne ; null si ce n'est pas une tâche. */
 export function analyserLigne(ligne) {
   const brut = ligne.endsWith('\r') ? ligne.slice(0, -1) : ligne
@@ -99,7 +118,7 @@ export function analyserLigne(ligne) {
   return {
     brut,
     fait,
-    texte: texte || reste.trim(),
+    texte: texteLisible(texte) || texte || reste.trim(),
     rappel,                         // ms, ou null
     heure,                          // 'HH:mm' si ⏰ valide, sinon null
     jour: jourRappel || echeance,   // jour qui classe la tâche dans Today
@@ -172,18 +191,25 @@ export function estListe(nbTaches, autres) {
   return nbTaches > 0 && nbTaches >= autres
 }
 
+/** Sans changement depuis 60 jours, une liste passe sous « Older lists ». */
+export const LISTE_ANCIENNE_MS = 60 * 24 * 3600 * 1000
+
 /**
  * Les listes de la page Tasks, une carte par note :
- * [{ chemin, nom, inbox, ouvertes, faites, total }].
- * - une note surtout faite de cases (estListe), où qu'elle soit rangée ;
+ * [{ chemin, nom, inbox, ouvertes, faites, total, date, ancienne }].
+ * - une note surtout faite de cases (estListe), où qu'elle soit rangée, tant
+ *   qu'il lui reste une tâche ouverte ou une tâche cochée aujourd'hui ;
  * - la note Inbox, toujours, en premier (chemin null tant qu'elle n'a pas de
  *   tâche) : celle du chemin `inbox` s'il est donné (racine du vault), sinon
  *   la note nommée Inbox la plus proche de la racine ;
  * - `vides` : les listes créées sur cet appareil qui n'ont pas encore de tâche.
  * `ouvertes` et `faites` (cochées aujourd'hui, pour pouvoir les décocher) sont
- * dans l'ordre de la note. Tri : Inbox, puis par nom.
+ * dans l'ordre de la note. `dates` : dernier changement de chaque note (ms),
+ * quand il est connu ; `ancienne` marque une liste qui n'a pas bougé depuis
+ * 60 jours. Tri : Inbox, les listes vivantes de la plus récente à la plus
+ * vieille (par nom sans date), puis les anciennes.
  */
-export function vueListes(taches, { autres = {}, vides = [], inbox: cheminInbox = null, maintenant = Date.now() } = {}) {
+export function vueListes(taches, { autres = {}, vides = [], inbox: cheminInbox = null, dates = {}, maintenant = Date.now() } = {}) {
   const aujourdhui = jourLocal(maintenant)
   const parNote = new Map()
   for (const t of taches) {
@@ -201,13 +227,20 @@ export function vueListes(taches, { autres = {}, vides = [], inbox: cheminInbox 
     const boite = estInbox(chemin)
     if (!boite && !estListe(liste.length, autres[chemin] ?? Infinity)) continue
     liste.sort((a, b) => a.ligne - b.ligne)
+    const ouvertes = liste.filter((t) => !t.fait)
+    const faites = liste.filter((t) => t.fait && t.faitLe === aujourdhui)
+    // Une liste finie (tout coché avant aujourd'hui) n'a plus rien à montrer.
+    if (!boite && !ouvertes.length && !faites.length) continue
+    const date = typeof dates[chemin] === 'number' && Number.isFinite(dates[chemin]) ? dates[chemin] : null
     const carte = {
       chemin,
       nom: nomDeNote(chemin),
       inbox: false,
-      ouvertes: liste.filter((t) => !t.fait),
-      faites: liste.filter((t) => t.fait && t.faitLe === aujourdhui),
+      ouvertes,
+      faites,
       total: liste.length,
+      date,
+      ancienne: !boite && date !== null && !faites.length && maintenant - date > LISTE_ANCIENNE_MS,
     }
     // Une seule Inbox : la plus proche de la racine, les autres restent des listes.
     if (boite && (!inbox || avant(chemin, inbox.chemin) < 0)) inbox = carte
@@ -215,14 +248,18 @@ export function vueListes(taches, { autres = {}, vides = [], inbox: cheminInbox 
   }
   for (const chemin of vides) {
     if (parNote.has(chemin) || cartes.some((c) => c.chemin === chemin)) continue
-    const carte = { chemin, nom: nomDeNote(chemin), inbox: false, ouvertes: [], faites: [], total: 0 }
+    const carte = { chemin, nom: nomDeNote(chemin), inbox: false, ouvertes: [], faites: [], total: 0, date: null, ancienne: false }
     if (estInbox(chemin) && !inbox) inbox = carte
     cartes.push(carte)
   }
-  if (inbox) inbox.inbox = true
-  else cartes.push({ chemin: null, nom: 'Inbox', inbox: true, ouvertes: [], faites: [], total: 0 })
+  if (inbox) {
+    inbox.inbox = true
+    inbox.ancienne = false
+  } else cartes.push({ chemin: null, nom: 'Inbox', inbox: true, ouvertes: [], faites: [], total: 0, date: null, ancienne: false })
   const noms = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
-  return cartes.sort((a, b) => (b.inbox - a.inbox) || noms.compare(a.nom, b.nom) || ((a.chemin || '') < (b.chemin || '') ? -1 : 1))
+  const recence = (a, b) => (a.date !== null && b.date !== null ? b.date - a.date : 0)
+  return cartes.sort((a, b) => (b.inbox - a.inbox) || (a.ancienne - b.ancienne) || recence(a, b)
+    || noms.compare(a.nom, b.nom) || ((a.chemin || '') < (b.chemin || '') ? -1 : 1))
 }
 
 /**

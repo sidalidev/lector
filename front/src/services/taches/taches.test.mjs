@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {
   analyserLigne, analyserNote, basculerTache, vueAujourdhui, rappelsAProgrammer,
   ligneTache, ajouterAInbox, instantLocal, jourLocal, ajouterJours, nomDeNote, tachesWidget,
-  resumerNote, estListe, vueListes, ajouterALaListe, fichierDeListe,
+  resumerNote, estListe, vueListes, ajouterALaListe, fichierDeListe, LISTE_ANCIENNE_MS, texteLisible,
 } from "./taches.js";
 
 // Node relit TZ à chaque changement : chaque test fixe le fuseau qu'il suppose.
@@ -352,5 +352,48 @@ test("fichierDeListe : un nom de fichier sûr, ou null", () => {
   assert.equal(fichierDeListe("a/b:c"), "a-b-c.md");
   assert.equal(fichierDeListe("..\n"), null);
   assert.equal(fichierDeListe(""), null);
+});
+
+test("vueListes : une liste finie disparaît, les listes vivantes vont de la plus récente à la plus vieille, les anciennes à la fin", () => {
+  const midi = new Date(2026, 11, 20, 12).getTime();
+  const jour = 24 * 3600 * 1000;
+  const note = (texte, chemin) => resumerNote(texte, chemin);
+  const finie = note("- [x] a ✅ 2026-05-01\n- [x] b ✅ 2026-05-02\n", "cloud://Journal.md");
+  const duJour = note("- [x] pain ✅ 2026-12-20\n", "cloud://Courses/Boulangerie.md");
+  const action = note("- [ ] pinceaux\n- [ ] volant\n", "cloud://Courses/Action.md");
+  const reserves = note("- [ ] riz\n", "cloud://Courses/Réserves.md");
+  const vieille = note("- [ ] préparer la salle\n", "cloud://Pro/Checklist.md");
+  const sansDate = note("- [ ] un\n", "cloud://Zoo.md");
+  const taches = [finie, duJour, action, reserves, vieille, sansDate].flatMap((r) => r.taches);
+  const autres = Object.fromEntries(taches.map((x) => [x.chemin, 0]));
+  const dates = {
+    "cloud://Journal.md": midi - 200 * jour,
+    "cloud://Courses/Boulangerie.md": midi - 90 * jour,
+    "cloud://Courses/Action.md": midi - 1000,
+    "cloud://Courses/Réserves.md": midi - 48 * jour,
+    "cloud://Pro/Checklist.md": midi - LISTE_ANCIENNE_MS - 1,
+  };
+  const v = vueListes(taches, { autres, dates, inbox: "cloud://Inbox.md", maintenant: midi });
+  assert.deepEqual(v.map((c) => [c.nom, c.ancienne]), [
+    ["Inbox", false],
+    ["Action", false],
+    ["Réserves", false],
+    ["Boulangerie", false],
+    ["Zoo", false],
+    ["Checklist", true],
+  ], "le journal tout coché n'est plus une carte ; une tâche cochée aujourd'hui garde sa liste vivante");
+  assert.equal(v.find((c) => c.nom === "Action").date, midi - 1000);
+  assert.equal(v.find((c) => c.nom === "Zoo").date, null);
+});
+
+test("texteLisible : le texte d'une tâche sans gras, italique, code ni adresse de lien", () => {
+  assert.equal(texteLisible("**CPAM : envoyer l'acte de naissance.** Reneta (RH) le 07/09"), "CPAM : envoyer l'acte de naissance. Reneta (RH) le 07/09");
+  assert.equal(texteLisible("Réserver sur [Doctolib](https://www.doctolib.fr/dermatologue/gap/x_(y)) si besoin"), "Réserver sur Doctolib si besoin");
+  assert.equal(texteLisible("Voir [[CT 206 du 14-08]] et [[Ramonage et entretien|le ramonage]]"), "Voir CT 206 du 14-08 et le ramonage");
+  assert.equal(texteLisible("Lancer `npm ci` puis *vérifier* le ~~vieux~~ build _vite_"), "Lancer npm ci puis vérifier le vieux build vite");
+  assert.equal(texteLisible("2 * 3 = 6, snake_case et 5*4*3 restent"), "2 * 3 = 6, snake_case et 5*4*3 restent");
+  const t1 = analyserLigne("- [ ] 🔴 **QIS : message à Vincent**, avant d'ouvrir l'accès ⏰ 2026-12-21 09:30");
+  assert.equal(t1.texte, "🔴 QIS : message à Vincent, avant d'ouvrir l'accès");
+  assert.equal(analyserLigne("- [ ] **").texte, "**", "une tâche faite seulement de syntaxe garde son texte");
 });
 

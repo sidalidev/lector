@@ -20,6 +20,7 @@ import { sonsActifs, reglerSons, prechargerSons } from './services/sons'
 import { messageChaine } from './utils/messagesErreur'
 import { allerALigne, ecrireALaFin, remplacerTexte, toutAfficher, lireTexte } from './services/editeurCourant'
 import { lireRecents, noterOuverture, retirerRecent, viderRecents } from './services/recents'
+import { abonnerArrivees, etatArrivees, suivreArrivees, arriveeOuverte, viderArrivees } from './services/arrivees'
 import { prechargerEditeur } from './services/prechargement'
 import './App.css';
 
@@ -145,6 +146,9 @@ function App() {
   const [showToday, setShowToday] = useState(false);
   const [showRecent, setShowRecent] = useState(false);
   const [recents, setRecents] = useState(() => lireRecents());
+  // Notes arrivées d'ailleurs, pas encore ouvertes ici (section Just arrived de Recent).
+  const { arrivees } = useSyncExternalStore(abonnerArrivees, etatArrivees);
+  useEffect(() => { suivreArrivees(rootDirPath); }, [rootDirPath]);
   const [showNewTask, setShowNewTask] = useState(false);
   const [demandeListe, setDemandeListe] = useState(0); // palette : « New list »
   const [toast, setToast] = useState(null);
@@ -515,7 +519,10 @@ function App() {
       setShowToday(false);
       setShowRecent(false);
       addToHistory(data);
-      if (data?.filePath) setRecents(noterOuverture(data.filePath, data.fileName));
+      if (data?.filePath) {
+        setRecents(noterOuverture(data.filePath, data.fileName));
+        arriveeOuverte(data.filePath);
+      }
       // Auto-dismiss source picker when a file is opened externally
       setShowSourcePicker(false);
       if (!localStorage.getItem(SOURCE_TYPE_KEY)) {
@@ -1170,6 +1177,7 @@ function App() {
                 todayCount={todayCount}
                 onOpenRecent={openRecent}
                 recentActive={showRecent}
+                recentCount={arrivees.length}
               />
               <div
                 className="sidebar-resize-handle"
@@ -1211,7 +1219,8 @@ function App() {
                   rootDirPath={rootDirPath}
                   currentFilePath={currentDoc?.filePath}
                   onOpen={ouvrirRecent}
-                  onClear={() => setRecents(viderRecents())}
+                  arrivees={arrivees}
+                  onClear={() => { setRecents(viderRecents()); viderArrivees(); }}
                 />
               </Suspense>
             </ErrorBoundary>
@@ -1457,6 +1466,7 @@ function App() {
                     todayCount={todayCount}
                     onOpenRecent={openRecent}
                     recentActive={showRecent}
+                    recentCount={arrivees.length}
                   />
                 )}
 

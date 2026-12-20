@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Plus, BellOff, ListPlus, Inbox, ChevronDown, ChevronUp } from 'lucide-react'
+import { Plus, BellOff, ListPlus, Inbox, ChevronDown, ChevronUp, ChevronRight } from 'lucide-react'
 import {
   abonner, etatTaches, etatPermission, demanderPermission,
   basculerDansNote, actualiser, actualiserBientot, noteEcrite,
@@ -214,6 +214,7 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
   const [etendues, setEtendues] = useState(() => new Set())
   const [vides, setVides] = useState(listesVides)
   const [dialogueListe, setDialogueListe] = useState(false)
+  const [voirAnciennes, setVoirAnciennes] = useState(false)
   const [focusSur, setFocusSur] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [permission, setPermission] = useState(null)
@@ -243,8 +244,11 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
   const taches = useMemo(() => etat.taches.map((x) => ({ ...x, echeanceSeule: !x.heure })), [etat.taches])
   const vue = useMemo(() => vueAujourdhui(taches, maintenant), [taches, maintenant])
   const listes = useMemo(() => vueListes(taches, {
-    autres: etat.autres, vides, maintenant, inbox: rootDirPath === 'cloud://' ? 'cloud://Inbox.md' : null,
-  }), [taches, etat.autres, vides, maintenant, rootDirPath])
+    autres: etat.autres, dates: etat.dates, vides, maintenant, inbox: rootDirPath === 'cloud://' ? 'cloud://Inbox.md' : null,
+  }), [taches, etat.autres, etat.dates, vides, maintenant, rootDirPath])
+  // Les listes qui n'ont pas bougé depuis deux mois attendent sous « Older lists ».
+  const vivantes = listes.filter((c) => !c.ancienne)
+  const anciennes = listes.filter((c) => c.ancienne)
   const total = vue.enRetard.length + vue.aujourdhui.length + vue.aVenir.length
   const rappels = [
     { cle: 'retard', titre: t('tasks.overdue'), ton: 'late', taches: vue.enRetard },
@@ -342,6 +346,32 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
   })
 
   const lignes = { aujourdhui, enVol, onCocher: cocher, onOuvrir: onOpenTask }
+
+  const carteDeListe = (c) => {
+    const cle = cleCarte(c)
+    const nom = c.inbox ? t('tasks.inbox') : c.nom
+    return (
+      <Carte
+        key={cle}
+        titre={nom}
+        icone={c.inbox ? Inbox : null}
+        ouvertes={c.ouvertes}
+        faites={c.faites}
+        enAttente={attente.get(cle)}
+        etendue={etendues.has(cle)}
+        onEtendre={() => etendre(cle)}
+        onTitre={c.chemin ? () => onOpenTask({ chemin: c.chemin, ligne: 1 }) : null}
+        ajout={{
+          placeholder: c.inbox ? t('tasks.addToInbox') : t('tasks.addItem'),
+          label: t('tasks.addTo', { name: nom }),
+          onAjouter: (texte) => ajouter(c, texte),
+        }}
+        focus={focusSur === c.chemin}
+        vide={c.inbox ? t('tasks.inboxEmpty') : c.total ? t('tasks.allDone') : null}
+        {...lignes}
+      />
+    )
+  }
   const chargement = !etat.pret && etat.taches.length === 0
 
   return (
@@ -405,33 +435,17 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
             )}
             <section className="tasks-group">
               <h2 className="tasks-group-title">{t('tasks.lists')}</h2>
-              <div className="tasks-board">
-                {listes.map((c) => {
-                  const cle = cleCarte(c)
-                  const nom = c.inbox ? t('tasks.inbox') : c.nom
-                  return (
-                    <Carte
-                      key={cle}
-                      titre={nom}
-                      icone={c.inbox ? Inbox : null}
-                      ouvertes={c.ouvertes}
-                      faites={c.faites}
-                      enAttente={attente.get(cle)}
-                      etendue={etendues.has(cle)}
-                      onEtendre={() => etendre(cle)}
-                      onTitre={c.chemin ? () => onOpenTask({ chemin: c.chemin, ligne: 1 }) : null}
-                      ajout={{
-                        placeholder: c.inbox ? t('tasks.addToInbox') : t('tasks.addItem'),
-                        label: t('tasks.addTo', { name: nom }),
-                        onAjouter: (texte) => ajouter(c, texte),
-                      }}
-                      focus={focusSur === c.chemin}
-                      vide={c.inbox ? t('tasks.inboxEmpty') : c.total ? t('tasks.allDone') : null}
-                      {...lignes}
-                    />
-                  )
-                })}
-              </div>
+              <div className="tasks-board">{vivantes.map(carteDeListe)}</div>
+              {anciennes.length > 0 && (
+                <>
+                  <button className="tasks-older" onClick={() => setVoirAnciennes((v) => !v)} aria-expanded={voirAnciennes}>
+                    {voirAnciennes ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+                    {t('tasks.olderLists')}
+                    <span className="tasks-older-count">{anciennes.length}</span>
+                  </button>
+                  {voirAnciennes && <div className="tasks-board">{anciennes.map(carteDeListe)}</div>}
+                </>
+              )}
             </section>
             <p className="today-end">
               {t('tasks.listsHint')}
