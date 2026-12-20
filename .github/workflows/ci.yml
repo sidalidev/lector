@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Chain, shared editing and editor tests, web build, repository checks
+    runs-on: ubuntu-latest
+    env:
+      # The desktop wrapper is not built here: no Electron binary needed.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Install (app and server)
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefix back
+      - name: Tests
+        run: npm run test:chaine
+      - name: Web build
+        run: npm run build
+      - name: No personal path, authorship text or long dash
+        run: |
+          if git grep -nIiE '/Users/[A-Za-z]+/|@gmail\.com|cla[u]de|co-authored-b[y]|generated (by|with) a[i]\b|chatgp[t]'; then exit 1; fi
+          if git grep -nI "$(printf '\342\200\224')" -- '*.md'; then echo "Long dash in the docs"; exit 1; fi
+      - name: Changelog entry for this version
+        run: |
+          v=$(node -p 'require("./package.json").version')
+          grep -qE "^## ${v//./\\.}([[:space:]]|$)" CHANGELOG.md || { echo "CHANGELOG.md has no entry for $v"; exit 1; }
