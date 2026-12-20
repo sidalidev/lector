@@ -454,7 +454,7 @@ function App() {
     if (!currentDocRef.current) return;
     setMobilePopover(null);
     const doc = currentDocRef.current;
-    setLivret({ texte: lireTexte(), nom: String(doc.fileName || doc.name || doc.path || '').split('/').pop().replace(/\.md$/i, ''), filePath: doc.filePath });
+    setLivret({ texte: lireTexte(), nom: String(doc.fileName || doc.name || doc.path || '').split('/').pop().replace(/\.md$/i, ''), filePath: doc.filePath, dirPath: doc.dirPath });
   };
 
   // Cmd+P: open the sidebar if needed, then put the cursor in its file search
@@ -1342,7 +1342,7 @@ function App() {
       )}
 
       {/* À propos */}
-      {livret && <Suspense fallback={null}><Livret texte={livret.texte} nom={livret.nom} filePath={livret.filePath} rootDirPath={rootDirPath} onClose={() => setLivret(null)} /></Suspense>}
+      {livret && <Suspense fallback={null}><Livret texte={livret.texte} nom={livret.nom} filePath={livret.filePath} dirPath={livret.dirPath} rootDirPath={rootDirPath} onClose={() => setLivret(null)} /></Suspense>}
       {showAbout && <Suspense fallback={null}><AboutPanel onClose={() => setShowAbout(false)} /></Suspense>}
 
       {/* Synchronisation */}

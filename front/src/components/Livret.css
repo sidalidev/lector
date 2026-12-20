@@ -25,6 +25,13 @@
 .lv-page .lx-instrument{color:#1d1a16}
 .lv-page .lx-i-rosace{stroke:#6E2A22}
 .lv-flux .lx-instrument{margin:8px 0 12px;break-inside:avoid}
+/* Diagrammes mermaid (dessinés pour le papier) et images : jamais plus larges que le
+   texte ni plus hauts que la page, jamais coupés entre deux pages. */
+.lv-flux .lv-diagramme{margin:10px 0 12px;break-inside:avoid}
+.lv-flux .lv-diagramme svg{display:block;margin:0 auto;width:100%;height:auto;max-height:540px}
+.lv-flux img.lv-image{display:block;margin:10px auto;max-width:100%;height:auto;break-inside:avoid}
+.lv-flux img.lv-image.lv-en-ligne{display:inline;margin:0;vertical-align:middle}
+.lv-flux .lv-image-absente{font-style:italic;color:#6f675e}
 .lv-flux .lx-instrument svg{height:350px}
 .lv-couv-art .lx-i-trait{stroke-width:1.45px}
 .lv-couv-art .lx-i-corde{stroke-width:1.15px}

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ChevronLeft, ChevronRight, FileDown, Printer, X } from 'lucide-react'
 import { t } from '../services/i18n'
+import fileSystem from '../services/fileSystem'
 import { dossierDeLaNote, lireNote, texteDuDossier } from '../services/livretDossier'
+import { rendre as rendreDiagramme, rendu as diagrammeRendu } from './editor/livePreview/diagramme'
 import { accordsHtml, estBlocAccords } from './editor/livePreview/accords'
 import { chargerPartitions, estBlocPartition, partitionHtml } from './editor/livePreview/partition'
 import { estBlocManche, mancheHtml } from './editor/livePreview/manche'
@@ -52,29 +54,93 @@ const titreDe = (h) => {
 const avecNotes = (txt) => decouperNoms(txt).map((p, i) => (p.hauteur === null ? p.texte
   : <span key={i} className={`lx-nommee ${classeNote(p.hauteur)}`}>{p.texte}</span>))
 
-// Le Markdown mis en forme pour le livret, dans un bloc hors de la page : HTML,
-// dessins (accords, partitions, manche, instrument), typographie, notes en couleur.
-function mettreEnForme(texte) {
-  // Le Markdown en HTML : rendu hors écran, de façon synchrone, puis relu.
+// Une image tient dans la page : au plus la largeur du texte, et les deux tiers de sa hauteur.
+const IMAGE_W = FLUX_W, IMAGE_H = 430
+
+// Le Markdown en HTML : rendu hors écran, de façon synchrone, puis relu.
+// Une image data: garde son adresse, comme dans l'éditeur.
+const adresse = (url, cle) => (cle === 'src' && /^data:image\//i.test(url) ? url : defaultUrlTransform(url))
+function enHtml(texte) {
   const source = document.createElement('div')
   const racine = createRoot(source)
-  flushSync(() => racine.render(<ReactMarkdown remarkPlugins={[remarkGfm]}>{texte}</ReactMarkdown>))
+  flushSync(() => racine.render(<ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={adresse}>{texte}</ReactMarkdown>))
   const html = source.innerHTML
   racine.unmount()
+  return html
+}
+
+const sourceDiagramme = (code) => code.textContent.replace(/\n$/, '')
+
+// Une image prête à poser : son adresse et sa taille, ou null si elle manque.
+// Locale : lue par l'hôte comme dans l'éditeur ; distante : chargée telle quelle.
+async function chargerImage(src, dossier) {
+  if (!src) return null
+  let url = src
+  if (!/^(https?:|data:image\/|blob:)/i.test(src)) {
+    try { url = dossier ? await fileSystem.readLocalMedia(decodeURI(src), dossier) : null } catch { url = null }
+  }
+  if (!url) return null
+  return new Promise((fin) => {
+    const img = new Image()
+    const delai = setTimeout(() => fin(null), 8000)
+    img.onload = () => { clearTimeout(delai); fin(img.naturalWidth ? { url, w: img.naturalWidth, h: img.naturalHeight } : null) }
+    img.onerror = () => { clearTimeout(delai); fin(null) }
+    img.src = url
+  })
+}
+
+/**
+ * Ce que la mise en pages, synchrone, doit trouver prêt : les diagrammes mermaid
+ * dessinés pour le papier, et les images résolues et mesurées (adresse → image).
+ */
+async function preparer(texte, dossier) {
+  const m = document.createElement('div')
+  m.innerHTML = enHtml(texte)
+  const diagrammes = new Set([...m.querySelectorAll('pre > code.language-mermaid')].map(sourceDiagramme))
+  for (const d of diagrammes) await rendreDiagramme(d, { papier: true })
+  const images = new Map()
+  const adresses = new Set([...m.querySelectorAll('img')].map((i) => i.getAttribute('src') || ''))
+  await Promise.all([...adresses].map(async (src) => { images.set(src, await chargerImage(src, dossier)) }))
+  return images
+}
+
+// Le Markdown mis en forme pour le livret, dans un bloc hors de la page : HTML,
+// dessins (accords, partitions, manche, instrument, diagrammes), images,
+// typographie, notes en couleur.
+function mettreEnForme(texte, images) {
   const m = document.createElement('div')
   m.className = 'lv-flux lv-mesure'
   m.style.cssText = `width:${FLUX_W}px;height:${FLUX_H}px`
-  m.innerHTML = html
+  m.innerHTML = enHtml(texte)
   // Les blocs ```chords deviennent des grilles d'accords, les blocs ```abc des
   // partitions (abcjs déjà chargé, voir plus bas), comme dans l'éditeur.
   for (const code of m.querySelectorAll('pre > code')) {
     const langue = [...code.classList].find((c) => c.startsWith('language-'))?.slice(9)
-    const dessin = estBlocAccords(langue) ? accordsHtml(code.textContent, langue)
+    const diagramme = langue === 'mermaid' ? diagrammeRendu(sourceDiagramme(code), { papier: true })?.svg : null
+    const dessin = diagramme ? `<div class="lv-diagramme">${diagramme}</div>`
+      : estBlocAccords(langue) ? accordsHtml(code.textContent, langue)
       : estBlocPartition(langue) ? partitionHtml(code.textContent, langue, LARGEUR_PARTITION)?.html
       : estBlocManche(langue) ? mancheHtml(code.textContent, langue)
       : estBlocInstrument(langue) ? instrumentHtml(code.textContent, langue)
       : null
     if (dessin) code.parentElement.outerHTML = dessin
+  }
+  // Les images, résolues et mesurées d'avance : à leur taille, sans dépasser la page.
+  // Une image qui manque laisse son texte de remplacement, comme dans l'éditeur.
+  for (const img of m.querySelectorAll('img')) {
+    const r = images?.get(img.getAttribute('src') || '')
+    if (!r) {
+      const absente = document.createElement('span')
+      absente.className = 'lv-image-absente'
+      absente.textContent = img.getAttribute('alt') || img.getAttribute('src') || ''
+      img.replaceWith(absente)
+      continue
+    }
+    const k = Math.min(1, IMAGE_W / r.w, IMAGE_H / r.h)
+    img.setAttribute('src', r.url)
+    img.setAttribute('width', String(Math.round(r.w * k)))
+    img.setAttribute('height', String(Math.round(r.h * k)))
+    img.className = r.h * k < 40 ? 'lv-image lv-en-ligne' : 'lv-image'
   }
   // Typographie française : « : », « ; », « ? », « ! » et les guillemets ne
   // restent jamais seuls en début de ligne (espace insécable), hors du code.
@@ -91,17 +157,17 @@ function mettreEnForme(texte) {
 
 // Une note « Couverture » ou « Dos » : son contenu mis en forme, sans titre 1
 // (la couverture porte déjà le titre du livret).
-function illustration(texte) {
+function illustration(texte, images) {
   if (!String(texte || '').trim()) return ''
-  const m = mettreEnForme(texte)
+  const m = mettreEnForme(texte, images)
   for (const h of m.querySelectorAll('h1')) h.remove()
   return m.innerHTML.trim()
 }
 
 // Découpe le texte en pages. Ajoute une page blanche avant chaque chapitre qui
 // tomberait à gauche, et relève chapitres, sections et sommaire avec leur page.
-function paginer(texte) {
-  const m = mettreEnForme(texte)
+function paginer(texte, images) {
+  const m = mettreEnForme(texte, images)
   // Plusieurs titres 1 : des chapitres, numérotés au-dessus de leur titre.
   const chapitres = m.querySelectorAll('h1').length > 1
   if (chapitres) m.classList.add('lv-chapitres')
@@ -148,16 +214,16 @@ function titreSommaire(texte) {
   return fr > en ? 'Sommaire' : t('booklet.contents')
 }
 
-function construirePages(texte, nom, titreImpose, { couverture = '', dos = '' } = {}) {
-  const { html, chapitres, nb, sections, debuts, titre, entrees } = paginer(texte)
-  const pages = [{ type: 'couverture', art: illustration(couverture) }, entrees.length ? { type: 'sommaire', entrees, titre: titreSommaire(texte) } : { type: 'vide' }]
+function construirePages(texte, nom, titreImpose, { couverture = '', dos = '', images = null } = {}) {
+  const { html, chapitres, nb, sections, debuts, titre, entrees } = paginer(texte, images)
+  const pages = [{ type: 'couverture', art: illustration(couverture, images) }, entrees.length ? { type: 'sommaire', entrees, titre: titreSommaire(texte) } : { type: 'vide' }]
   for (let k = 0; k < nb; k++) {
     const sec = sections.filter((c) => c.page <= k).pop()
     // Pas de titre courant sur la page où commence un chapitre : son grand titre suffit.
     pages.push({ type: 'texte', k, chapitre: sec?.titre || '', debut: debuts.includes(k), chapitres })
   }
   // Le dos du livret : la dernière page, après les pages blanches qui complètent les feuilles.
-  const artDos = illustration(dos)
+  const artDos = illustration(dos, images)
   while ((pages.length + (artDos ? 1 : 0)) % 4) pages.push({ type: 'vide' })
   if (artDos) pages.push({ type: 'dos', art: artDos })
   // La couverture et le titre courant de gauche : le titre imposé (dossier), sinon le premier titre de la note.
@@ -241,7 +307,7 @@ function Impression({ pages, html, nom, reliure }) {
   )
 }
 
-export default function Livret({ texte, nom, filePath, rootDirPath, onClose }) {
+export default function Livret({ texte, nom, filePath, dirPath, rootDirPath, onClose }) {
   const [mode, setMode] = useState('note')
   const [dossier, setDossier] = useState(null)
   const [reliure, setReliure] = useState(() => (localStorage.getItem(RELIURE_KEY) === 'couture' ? 'couture' : 'agrafes'))
@@ -281,10 +347,12 @@ export default function Livret({ texte, nom, filePath, rootDirPath, onClose }) {
       }
       // Des partitions : abcjs chargé avant la mise en pages, qui reste synchrone.
       if (/^\s*(```|~~~)\s*abc/im.test(`${source}\n${couverture}\n${dos}`)) await chargerPartitions()
-      if (!annule) setMise(construirePages(source, nom, titreImpose, { couverture, dos }))
+      // Diagrammes et images : dessinés et mesurés d'avance, pour la même raison.
+      const images = await preparer(`${source}\n\n${couverture}\n\n${dos}`, dirPath || null)
+      if (!annule) setMise(construirePages(source, nom, titreImpose, { couverture, dos, images }))
     })()
     return () => { annule = true }
-  }, [texte, nom, mode, dossier])
+  }, [texte, nom, mode, dossier, dirPath])
 
   const choisirMode = (m) => {
     setMode(m)
@@ -321,17 +389,24 @@ export default function Livret({ texte, nom, filePath, rootDirPath, onClose }) {
   )
 }
 
+// Le livret ouvert tient dans la fenêtre, avec sa barre et ses réglages.
+const echelleDuLivre = () => Math.min((window.innerWidth * 0.92) / (PAGE_W * 2), (window.innerHeight - 230) / PAGE_H, 1.3)
+
 function Livre({ mise, reliure, onClose }) {
   const { pages, html, titre: nom } = mise
   const L = pages.length / 2
   const S = pages.length / 4
-  const [echelle, setEchelle] = useState(1)
+  // À la bonne taille dès le premier dessin : pas de livret trop grand le temps d'une image.
+  const [echelle, setEchelle] = useState(echelleDuLivre)
   const [tournees, setTournees] = useState(0)
   const [sortie, setSortie] = useState(null) // 'print' | 'pdf' pendant l'impression
   const desktop = !!window.lectorDesktop
+  // Pendant l'impression, seules les feuilles gardent le texte : un diagramme
+  // renvoie à ses flèches par leur identifiant, qui doit désigner une copie imprimée.
+  const htmlEcran = sortie ? '' : html
 
   useEffect(() => {
-    const maj = () => setEchelle(Math.min((window.innerWidth * 0.92) / (PAGE_W * 2), (window.innerHeight - 230) / PAGE_H, 1.3))
+    const maj = () => setEchelle(echelleDuLivre())
     maj()
     window.addEventListener('resize', maj)
     return () => window.removeEventListener('resize', maj)
@@ -391,10 +466,10 @@ function Livre({ mise, reliure, onClose }) {
                   <div key={i} className={`lv-feuille${tournee ? ' tournee' : ''}`} style={{ zIndex: tournee ? i + 1 : L - i }}
                     onClick={() => aller(tournee ? i : i + 1)}>
                     <div className="lv-face avant">
-                      <Page numero={2 * i + 1} page={pages[2 * i]} html={html} nom={nom} />
+                      <Page numero={2 * i + 1} page={pages[2 * i]} html={htmlEcran} nom={nom} />
                       {i === 0 && reliure === 'agrafes' && <><i className="lv-agrafage-3d haut" /><i className="lv-agrafage-3d bas" /></>}
                     </div>
-                    <div className="lv-face arriere"><Page numero={2 * i + 2} page={pages[2 * i + 1]} html={html} nom={nom} /></div>
+                    <div className="lv-face arriere"><Page numero={2 * i + 2} page={pages[2 * i + 1]} html={htmlEcran} nom={nom} /></div>
                   </div>
                 )
               })}

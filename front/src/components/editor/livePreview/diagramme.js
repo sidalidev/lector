@@ -26,11 +26,15 @@ function couleurs() {
   }
 }
 
-function configurer(mermaid) {
-  const schema = sombre() ? 'dark' : 'light'
+// Livret : papier blanc, encre sombre et peu d'aplats, quel que soit le thème de l'app.
+const PAPIER = { fond: '#FFFFFF', surface: '#FFFFFF', alt: '#F7F3EC', texte: '#1D1A16', ligne: '#6F675E', bord: '#6E2A22', noeud: '#FFFFFF' }
+
+const schemaDe = (papier) => (papier ? 'papier' : sombre() ? 'dark' : 'light')
+
+function configurer(mermaid, schema) {
   if (schema === schemaCourant) return schema
   schemaCourant = schema
-  const c = couleurs()
+  const c = schema === 'papier' ? PAPIER : couleurs()
   mermaid.initialize({
     startOnLoad: false,
     theme: 'base',
@@ -57,13 +61,28 @@ function configurer(mermaid) {
 }
 
 /** Rendu déjà connu (même source, même thème) : affichage immédiat, sans saut. */
-export function rendu(source) {
-  return cache.get(`${sombre() ? 'dark' : 'light'}\n${source}`) || null
+export function rendu(source, { papier = false } = {}) {
+  return cache.get(`${schemaDe(papier)}\n${source}`) || null
 }
 
-/** Rend une source mermaid : { svg } ou { erreur }. Jamais d'exception. */
-export async function rendre(source) {
-  const deja = rendu(source)
+// Un rendu à la fois : mermaid garde un seul thème pour toute la page, et le
+// livret (papier) peut dessiner pendant que l'éditeur dessine aux couleurs de l'app.
+let file = Promise.resolve()
+
+/**
+ * Rend une source mermaid : { svg } ou { erreur }. Jamais d'exception.
+ * papier : pour le livret, sur fond blanc quel que soit le thème de l'app.
+ */
+export function rendre(source, { papier = false } = {}) {
+  const deja = rendu(source, { papier })
+  if (deja) return Promise.resolve(deja)
+  const tache = file.then(() => rendreUn(source, papier))
+  file = tache.catch(() => {})
+  return tache
+}
+
+async function rendreUn(source, papier) {
+  const deja = rendu(source, { papier })
   if (deja) return deja
   let mermaid
   try {
@@ -75,7 +94,7 @@ export async function rendre(source) {
     return { erreur: 'hors-ligne' }
   }
   try {
-    const schema = configurer(mermaid)
+    const schema = configurer(mermaid, schemaDe(papier))
     const { svg } = await mermaid.render(`lector-diagramme-${++compteur}`, source)
     const r = { svg }
     cache.set(`${schema}\n${source}`, r)
