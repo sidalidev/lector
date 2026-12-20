@@ -54,7 +54,7 @@
 .lv-flux .lx-accords{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin:8px 0 14px;break-inside:avoid}
 .lv-flux .lx-accord{margin:0;display:flex;flex-direction:column;align-items:center;color:#1d1a16;break-inside:avoid}
 .lv-flux .lx-accord figcaption{font:600 11px/1.2 var(--font-sans);margin-bottom:3px;white-space:nowrap}
-.lv-flux .lx-accord svg{width:66px;height:auto;overflow:visible}
+.lv-flux .lx-accord svg{height:90px;width:auto;overflow:visible}
 .lv-flux .lx-frette,.lv-flux .lx-corde{stroke:#1d1a16;stroke-width:.8;opacity:.5}
 .lv-flux .lx-sillet{stroke:#1d1a16;stroke-width:2.6;stroke-linecap:round}
 .lv-flux .lx-vide,.lv-flux .lx-muette{fill:none;stroke:#1d1a16;stroke-width:1;opacity:.8}

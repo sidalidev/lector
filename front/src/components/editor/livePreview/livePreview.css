@@ -446,9 +446,10 @@
   white-space: nowrap;
 }
 
+/* Même hauteur pour tous : une grille à six cordes est simplement plus large. */
 .lx-accord svg {
-  width: 72px;
-  height: auto;
+  height: 104px;
+  width: auto;
   overflow: visible;
 }
 

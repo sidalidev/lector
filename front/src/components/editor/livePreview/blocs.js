@@ -46,7 +46,7 @@ export function trouverBlocs(state) {
           const code = n.node.getChild('CodeText')
           const from = doc.lineAt(n.from).from
           const to = doc.lineAt(n.to).to
-          blocs.push({ type, from, to, texte: code ? doc.sliceString(code.from, code.to) : '' })
+          blocs.push({ type, langue, from, to, texte: code ? doc.sliceString(code.from, code.to) : '' })
         }
         return false
       }
@@ -117,13 +117,13 @@ class TableauWidget extends WidgetType {
 
 // Accords : des grilles dessinées tout de suite (rien à charger).
 class AccordsWidget extends WidgetType {
-  constructor(texte) { super(); this.texte = texte }
-  eq(autre) { return autre.texte === this.texte }
+  constructor(texte, langue) { super(); this.texte = texte; this.langue = langue }
+  eq(autre) { return autre.texte === this.texte && autre.langue === this.langue }
   get estimatedHeight() { return 130 * Math.max(1, Math.ceil(this.texte.split('\n').filter((l) => l.trim()).length / 5)) }
   toDOM() {
     const el = document.createElement('div')
     el.className = 'cm-lp-bloc cm-lp-accords'
-    const html = accordsHtml(this.texte)
+    const html = accordsHtml(this.texte, this.langue)
     if (html) el.innerHTML = html
     else {
       const pre = document.createElement('pre')
@@ -180,7 +180,7 @@ function decorer(state, blocs) {
     const touche = focus && state.selection.ranges.some((r) => r.from <= b.to && r.to >= b.from)
     if (touche) continue
     const widget = b.type === 'mermaid' ? new DiagrammeWidget(b.texte)
-      : b.type === 'accords' ? new AccordsWidget(b.texte)
+      : b.type === 'accords' ? new AccordsWidget(b.texte, b.langue)
       : new TableauWidget(b.texte)
     deco.push(Decoration.replace({ widget, block: true }).range(b.from, b.to))
   }

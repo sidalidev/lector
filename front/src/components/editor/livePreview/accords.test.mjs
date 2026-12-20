@@ -44,8 +44,20 @@ test("le nom est échappé", () => {
   assert.match(accordsHtml("<b>x</b> 0003"), /&lt;b&gt;x&lt;\/b&gt;/);
 });
 
+test("le nom du bloc dit l'instrument : noms des cordes", () => {
+  const cordes = (html) => [...html.matchAll(/class="lx-nom-corde"[^>]*>([A-G])</g)].map((m) => m[1]).join("");
+  assert.equal(cordes(accordsHtml("Am 022000", "guitalele")), "ADGCEA");
+  assert.equal(cordes(accordsHtml("Em 022000", "guitar")), "EADGBE");
+  assert.equal(cordes(accordsHtml("Em 022000", "chords")), "EADGBE");
+  assert.equal(cordes(accordsHtml("C 0003", "ukulele")), "GCEA");
+  // Un nombre de cordes qui ne colle pas à l'instrument : pas de noms plutôt que des faux.
+  assert.equal(cordes(accordsHtml("C 0003", "guitalele")), "");
+});
+
 test("langues reconnues", () => {
   assert.ok(estBlocAccords("chords"));
   assert.ok(estBlocAccords(" Accords "));
+  assert.ok(estBlocAccords("Guitalele"));
   assert.ok(!estBlocAccords("js"));
+  assert.ok(!estBlocAccords("constructor"));
 });

@@ -41,7 +41,7 @@ function paginer(texte) {
   // Les blocs ```chords deviennent des grilles d'accords, comme dans l'éditeur.
   for (const code of m.querySelectorAll('pre > code')) {
     const langue = [...code.classList].find((c) => c.startsWith('language-'))?.slice(9)
-    const dessin = estBlocAccords(langue) && accordsHtml(code.textContent)
+    const dessin = estBlocAccords(langue) && accordsHtml(code.textContent, langue)
     if (dessin) code.parentElement.outerHTML = dessin
   }
   // Typographie française : « : », « ; », « ? », « ! » et les guillemets ne

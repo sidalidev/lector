@@ -34,7 +34,7 @@ on the line you are writing.
 - Tables (GFM), shown as a table until you click into them
 - Fenced code blocks, in a monospace font (no syntax colors)
 - Diagrams: \`\`\`mermaid blocks, drawn in the app's colors
-- Chord diagrams: a \`\`\`chords block, one chord per line: name, frets, then fingers if you like (\`G 0232 0132\`). Four strings for the ukulele, six for the guitar, \`x\` for a muted string
+- Chord diagrams: a \`\`\`chords block, one chord per line: name, frets, then fingers if you like (\`G xx0232 000132\`), \`x\` for a muted string. Name the block \`ukulele\`, \`guitalele\` or \`guitar\` to see the string names
 - Links and bare URLs: a click opens them; \`[text](./other-doc.md)\` opens the note in Lector
 - Images \`![alt](path/to/image.png)\`: relative paths from the note, and \`https:\` URLs
 

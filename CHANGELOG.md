@@ -12,7 +12,7 @@
 - The command palette (Cmd+Shift+P) finds your notes by name too, and with nothing typed it offers the notes you opened last. Each shortcut sits on the right of its command, and a command that does not apply right now (Print with no note open) is not offered. New command: Search all notes (Cmd+Shift+F).
 - Mac: Cmd+N starts a new note.
 - One word for one thing: "note" everywhere, instead of file or document.
-- Chord diagrams: a ```chords block draws ukulele (four strings) or guitar (six strings) chord boxes, in the note, in print and in the booklet. One chord per line: its name, the frets, then the fingers if you like, as in `G 0232 0132`; `x` mutes a string, and a chord high on the neck shows its first fret.
+- Chord diagrams: a ```chords block draws chord boxes, in the note, in print and in the booklet. One chord per line: its name, the frets, then the fingers if you like, as in `G xx0232 000132`; `x` mutes a string, and a chord high on the neck shows its first fret. Name the block after the instrument to see its strings under each box: ```ukulele (G C E A), ```guitalele (A D G C E A) or ```guitar (E A D G B E).
 - Booklet, prettier with less ink: chapter titles in the app's color with their number above, contents titled in the language of the text, a hairline frame instead of a grey fill around code and tablatures, no ligatures in code, and French punctuation (: ; ? !) never starts a line.
 
 ## 2.4.0 (2026-12-04)

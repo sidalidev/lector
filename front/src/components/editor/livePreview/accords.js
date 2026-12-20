@@ -1,20 +1,30 @@
 // Diagrammes d'accords : un bloc ```chords dessine des grilles, comme dans une
-// méthode de ukulélé ou de guitare. Une ligne par accord :
+// méthode de ukulélé, de guitalélé ou de guitare. Une ligne par accord :
 //
 //   Do (C)  0003  0003      nom, frettes (une par corde, x = corde muette),
 //   Sol (G) 0232  0132      puis les doigts, facultatifs (0 = aucun)
 //
-// 4 cordes : ukulélé (Sol Do Mi La) ; 6 cordes : guitare (Mi La Ré Sol Si Mi).
+// Le nom du bloc dit l'instrument, donc le nom des cordes sous la grille :
+// ```ukulele (Sol Do Mi La), ```guitalele (La Ré Sol Do Mi La), ```guitar
+// (Mi La Ré Sol Si Mi). ```chords : 4 cordes = ukulélé, 6 = guitare.
 // Frettes au-delà de 9 : séparées par des virgules (x,10,12,12). Le dessin est un
 // SVG à traits fins (peu d'encre), ses couleurs viennent de la feuille de style.
 
-const LANGUES = new Set(['chords', 'accords', 'ukulele', 'guitar'])
-export const estBlocAccords = (langue) => LANGUES.has(String(langue || '').trim().toLowerCase())
-
 const CORDES = {
-  4: ['G', 'C', 'E', 'A'],
-  6: ['E', 'A', 'D', 'G', 'B', 'E'],
+  ukulele: ['G', 'C', 'E', 'A'],
+  guitalele: ['A', 'D', 'G', 'C', 'E', 'A'],
+  guitare: ['E', 'A', 'D', 'G', 'B', 'E'],
 }
+const PAR_NOMBRE = { 4: 'ukulele', 6: 'guitare' }
+
+const INSTRUMENTS = {
+  chords: null, accords: null,
+  ukulele: 'ukulele', 'ukulélé': 'ukulele',
+  guitalele: 'guitalele', 'guitalélé': 'guitalele',
+  guitar: 'guitare', guitare: 'guitare',
+}
+const langueNette = (langue) => String(langue || '').trim().toLowerCase()
+export const estBlocAccords = (langue) => Object.hasOwn(INSTRUMENTS, langueNette(langue))
 
 const echapper = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -46,7 +56,7 @@ export function lireAccord(ligne) {
 }
 
 /** Le SVG d'un accord. */
-export function accordSvg({ nom, frettes, doigts }) {
+export function accordSvg({ nom, frettes, doigts }, instrument = null) {
   const n = frettes.length
   const appuis = frettes.filter((f) => f > 0)
   const haut = appuis.length ? Math.max(...appuis) : 0
@@ -110,7 +120,8 @@ export function accordSvg({ nom, frettes, doigts }) {
   })
 
   // Nom des cordes, sous la grille
-  const noms = CORDES[n]
+  const jeu = CORDES[instrument || PAR_NOMBRE[n]]
+  const noms = jeu && jeu.length === n ? jeu : null
   if (noms) noms.forEach((s, c) => e.push(`<text class="lx-nom-corde" x="${x(c)}" y="${hauteur - 4}" text-anchor="middle">${s}</text>`))
 
   const valeurs = frettes.map((f) => (f === null ? 'x' : f)).join(frettes.some((f) => f > 9) ? ',' : '')
@@ -118,9 +129,10 @@ export function accordSvg({ nom, frettes, doigts }) {
     + `<svg viewBox="0 0 ${largeur} ${hauteur}" width="${largeur}" height="${hauteur}" role="img" aria-label="${echapper(`${nom}: ${valeurs}`)}">${e.join('')}</svg></figure>`
 }
 
-/** Le HTML d'un bloc ```chords, ou null si aucune ligne n'est un accord. */
-export function accordsHtml(texte) {
+/** Le HTML d'un bloc ```chords (ou ```ukulele, ```guitalele…), ou null si aucune ligne n'est un accord. */
+export function accordsHtml(texte, langue = 'chords') {
+  const instrument = Object.hasOwn(INSTRUMENTS, langueNette(langue)) ? INSTRUMENTS[langueNette(langue)] : null
   const accords = String(texte || '').split('\n').map(lireAccord).filter(Boolean)
   if (!accords.length) return null
-  return `<div class="lx-accords">${accords.map(accordSvg).join('')}</div>`
+  return `<div class="lx-accords">${accords.map((a) => accordSvg(a, instrument)).join('')}</div>`
 }
