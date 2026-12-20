@@ -8,6 +8,8 @@ import { t } from '../services/i18n'
 import { dossierDeLaNote, texteDuDossier } from '../services/livretDossier'
 import { accordsHtml, estBlocAccords } from './editor/livePreview/accords'
 import { chargerPartitions, estBlocPartition, partitionHtml } from './editor/livePreview/partition'
+import { estBlocManche, mancheHtml } from './editor/livePreview/manche'
+import './editor/livePreview/notes.css'
 import './Livret.css'
 
 // Livret : la note ouverte, ou tout son dossier, en petit livre A5 à feuilleter
@@ -47,6 +49,7 @@ function paginer(texte) {
     const langue = [...code.classList].find((c) => c.startsWith('language-'))?.slice(9)
     const dessin = estBlocAccords(langue) ? accordsHtml(code.textContent, langue)
       : estBlocPartition(langue) ? partitionHtml(code.textContent, langue, LARGEUR_PARTITION)?.html
+      : estBlocManche(langue) ? mancheHtml(code.textContent, langue)
       : null
     if (dessin) code.parentElement.outerHTML = dessin
   }

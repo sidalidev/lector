@@ -35,6 +35,7 @@ on the line you are writing.
 - Fenced code blocks, in a monospace font (no syntax colors)
 - Diagrams: \`\`\`mermaid blocks, drawn in the app's colors
 - Sheet music: \`\`\`abc blocks (ABC notation) drawn as a staff; \`\`\`abc-guitalele, \`\`\`abc-guitar or \`\`\`abc-ukulele add the tablature under it
+- Fretboard: \`\`\`fretboard-guitalele (or -ukulele, -guitar) draws the neck with every note and its color; write a range such as \`0-12\` inside
 - Chord diagrams: a \`\`\`chords block, one chord per line: name, frets, then fingers if you like (\`G xx0232 000132\`), \`x\` for a muted string. Name the block \`ukulele\`, \`guitalele\` or \`guitar\` to see the string names
 - Links and bare URLs: a click opens them; \`[text](./other-doc.md)\` opens the note in Lector
 - Images \`![alt](path/to/image.png)\`: relative paths from the note, and \`https:\` URLs

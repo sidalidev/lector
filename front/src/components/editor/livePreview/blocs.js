@@ -1,5 +1,5 @@
 // Blocs rendus dans l'éditeur mis en forme : les tableaux, les diagrammes mermaid
-// les diagrammes d'accords (```chords) et les partitions (```abc).
+// les diagrammes d'accords (```chords), les partitions (```abc) et le manche (```fretboard).
 //
 // Un bloc s'affiche rendu tant que le curseur n'y est pas ; un clic dessus y
 // place le curseur et rend le Markdown éditable. Les décorations de bloc
@@ -12,6 +12,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { rendre, rendu } from './diagramme.js'
 import { accordsHtml, estBlocAccords } from './accords.js'
 import { estBlocPartition, partitionHtml, rendrePartition } from './partition.js'
+import { estBlocManche, mancheHtml } from './manche.js'
 
 // --- Focus de l'éditeur, connu de l'état (sans focus : tout est rendu) ---
 const effetFocus = StateEffect.define()
@@ -42,7 +43,7 @@ export function trouverBlocs(state) {
       if (n.name === 'FencedCode') {
         const info = n.node.getChild('CodeInfo')
         const langue = info ? doc.sliceString(info.from, info.to).trim().toLowerCase() : ''
-        const type = langue === 'mermaid' ? 'mermaid' : estBlocAccords(langue) ? 'accords' : estBlocPartition(langue) ? 'partition' : null
+        const type = langue === 'mermaid' ? 'mermaid' : estBlocAccords(langue) ? 'accords' : estBlocPartition(langue) ? 'partition' : estBlocManche(langue) ? 'manche' : null
         if (type) {
           const code = n.node.getChild('CodeText')
           const from = doc.lineAt(n.from).from
@@ -136,6 +137,20 @@ class AccordsWidget extends WidgetType {
   ignoreEvent() { return false }
 }
 
+// Manche : chaque case avec sa note, dessiné tout de suite.
+class MancheWidget extends WidgetType {
+  constructor(texte, langue) { super(); this.texte = texte; this.langue = langue }
+  eq(autre) { return autre.texte === this.texte && autre.langue === this.langue }
+  get estimatedHeight() { return 380 }
+  toDOM() {
+    const el = document.createElement('div')
+    el.className = 'cm-lp-bloc cm-lp-manche'
+    el.innerHTML = mancheHtml(this.texte, this.langue) || ''
+    return el
+  }
+  ignoreEvent() { return false }
+}
+
 // Partition : abcjs se charge à la première, puis les portées se dessinent
 // sur place (largeur de mise en page fixe, la portée suit la largeur de la note).
 class PartitionWidget extends WidgetType {
@@ -218,6 +233,7 @@ function decorer(state, blocs) {
     const widget = b.type === 'mermaid' ? new DiagrammeWidget(b.texte)
       : b.type === 'accords' ? new AccordsWidget(b.texte, b.langue)
       : b.type === 'partition' ? new PartitionWidget(b.texte, b.langue)
+      : b.type === 'manche' ? new MancheWidget(b.texte, b.langue)
       : new TableauWidget(b.texte)
     deco.push(Decoration.replace({ widget, block: true }).range(b.from, b.to))
   }

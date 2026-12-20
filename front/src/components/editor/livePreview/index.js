@@ -13,6 +13,7 @@ import { blocsRendus } from './blocs.js'
 import { optionsApercu } from './options.js'
 import { basculerCase, entourer } from './commandes.js'
 import './livePreview.css'
+import './notes.css'
 
 export { optionsApercu } from './options.js'
 

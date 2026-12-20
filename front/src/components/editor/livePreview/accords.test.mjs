@@ -21,9 +21,9 @@ test("une ligne sans frettes n'est pas un accord", () => {
 test("le dessin : sillet, cordes à vide, doigts, noms des cordes", () => {
   const html = accordsHtml("Do (C) 0003 0003");
   assert.match(html, /class="lx-sillet"/);
-  assert.equal(html.match(/class="lx-vide"/g).length, 3);
-  assert.equal(html.match(/<circle class="lx-point"/g).length, 1);
-  assert.match(html, /class="lx-doigt"[^>]*>3</);
+  assert.equal(html.match(/class="lx-vide[ "]/g).length, 3);
+  assert.equal(html.match(/<circle class="lx-point[ "]/g).length, 1);
+  assert.match(html, /class="lx-doigt[^"]*"[^>]*>3</);
   assert.match(html, />G<\/text>.*>C<\/text>.*>E<\/text>.*>A<\/text>/);
 });
 
@@ -36,8 +36,8 @@ test("haut du manche : numéro de case au lieu du sillet", () => {
 
 test("barré : un même doigt sur plusieurs cordes", () => {
   const html = accordsHtml("Bb 3211 3211");
-  assert.equal(html.match(/<rect class="lx-point"/g).length, 1);
-  assert.equal(html.match(/<circle class="lx-point"/g).length, 2);
+  assert.equal(html.match(/<rect class="lx-point[ "]/g).length, 1);
+  assert.equal(html.match(/<circle class="lx-point[ "]/g).length, 2);
 });
 
 test("le nom est échappé", () => {
@@ -52,6 +52,18 @@ test("le nom du bloc dit l'instrument : noms des cordes", () => {
   assert.equal(cordes(accordsHtml("C 0003", "ukulele")), "GCEA");
   // Un nombre de cordes qui ne colle pas à l'instrument : pas de noms plutôt que des faux.
   assert.equal(cordes(accordsHtml("C 0003", "guitalele")), "");
+});
+
+test("chaque doigt a la couleur de sa note", () => {
+  // Ukulélé, Do (C) : la corde de La en case 3 donne Do ; Sol, Do, Mi sonnent à vide.
+  const uke = accordsHtml("C 0003 0003", "ukulele");
+  assert.match(uke, /<circle class="lx-point lx-n0"/);
+  assert.deepEqual([...uke.matchAll(/class="lx-vide (lx-n\d+)"/g)].map((m) => m[1]), ["lx-n7", "lx-n0", "lx-n4"]);
+  // Guitalélé, La m (Am) 022000 : Mi (E) sur la corde 5, La (A) sur la corde 4.
+  const gl = accordsHtml("Am 022000 023000", "guitalele");
+  assert.deepEqual([...gl.matchAll(/<circle class="lx-point (lx-n\d+)"/g)].map((m) => m[1]), ["lx-n4", "lx-n9"]);
+  // Instrument inconnu (5 cordes) : pas de couleur plutôt qu'une fausse.
+  assert.doesNotMatch(accordsHtml("X 02200"), /lx-n\d/);
 });
 
 test("langues reconnues", () => {

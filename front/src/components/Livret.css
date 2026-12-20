@@ -50,10 +50,12 @@
 .lv-flux th:first-child,.lv-flux td:first-child{padding-left:0}
 .lv-flux img{max-width:100%;break-inside:avoid;border-radius:6px}
 .lv-vide{break-before:column;height:100%}
+/* Le manche (```fretboard) : sur papier blanc. */
+.lv-flux .lx-manche{--fond-manche:#fff;color:#1d1a16;margin:8px 0 12px;break-inside:avoid}
 /* Partitions (```abc) : la portée en noir, les accords en couleur, les polices du livret. */
 .lv-flux .lx-partition{color:#1d1a16;margin:6px 0 12px;break-inside:avoid;max-width:100%}
 .lv-flux .lx-partition svg text,.lv-flux .lx-partition svg tspan{font-family:var(--font-sans);font-weight:400}
-.lv-flux .lx-partition .abcjs-chord,.lv-flux .lx-partition .abcjs-chord tspan{font-weight:600;fill:#6E2A22}
+.lv-flux .lx-partition .abcjs-chord,.lv-flux .lx-partition .abcjs-chord tspan{font-weight:600;fill:#6E2A22 !important}
 .lv-flux .lx-partition .abcjs-tab-number{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 /* Grilles d'accords (```chords) : quatre par ligne, traits fins, doigts en couleur. */
 .lv-flux .lx-accords{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin:8px 0 14px;break-inside:avoid}

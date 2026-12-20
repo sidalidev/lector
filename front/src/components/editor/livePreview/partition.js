@@ -7,6 +7,8 @@
 // hauteur entendue, A = corde 1 à vide. Guitare : à l'octave au-dessus, comme
 // dans les méthodes de guitare.
 
+import { classeNote } from './notes.js'
+
 const TABLATURES = {
   guitalele: ['A,,', 'D,', 'G,', 'C', 'E', 'A'],
   guitar: ['E,', 'A,', 'D', 'G', 'B', 'e'],
@@ -30,6 +32,46 @@ export const estBlocPartition = (langue) => instrumentDe(langue) !== undefined
 let chargement = null
 let abcjs = null
 const cache = new Map() // `${langue}\n${largeur}\n${source}` → { html } ou { erreur }
+
+// Chaque note prend sa couleur (notes.js) : sa tête sur la portée, son nom
+// dessous et son chiffre dans la tablature. La hauteur vient de la partition
+// lue par abcjs : degré, armure de la clé, altérations de la mesure.
+const DEGRES = [0, 2, 4, 5, 7, 9, 11]
+const ALTERATIONS = { sharp: 1, flat: -1, natural: 0, dblsharp: 2, dblflat: -2 }
+
+function colorerNotes(tune) {
+  for (const ligne of tune?.lines || []) {
+    const portees = ligne.staff || []
+    portees.forEach((portee, s) => {
+      if (portee.clef?.type === 'TAB') return
+      const armure = {}
+      for (const a of portee.key?.accidentals || []) armure['cdefgab'.indexOf(String(a.note).toLowerCase())] = ALTERATIONS[a.acc] ?? 0
+      const tab = portees[s + 1]?.clef?.type === 'TAB' ? portees[s + 1] : null
+      ;(portee.voices || []).forEach((voix, v) => {
+        const voixTab = tab?.voices?.[v] || []
+        let mesure = new Map() // altérations écrites, valables jusqu'à la barre
+        voix.forEach((el, i) => {
+          if (el.el_type === 'bar') { mesure = new Map(); return }
+          if (el.el_type !== 'note' || el.rest || !el.pitches?.length) return
+          const hauteurs = el.pitches.map((p) => {
+            const degre = ((p.pitch % 7) + 7) % 7
+            let alt = armure[degre] || 0
+            if (p.accidental in ALTERATIONS) { alt = ALTERATIONS[p.accidental]; mesure.set(p.pitch, alt) }
+            else if (mesure.has(p.pitch)) alt = mesure.get(p.pitch)
+            return DEGRES[degre] + alt
+          })
+          if (hauteurs.length === 1) {
+            for (const g of el.abselem?.elemset || []) g.classList?.add('lx-note', classeNote(hauteurs[0]))
+          }
+          const t = voixTab[i]
+          if (t?.el_type !== 'note') return
+          const chiffres = (t.abselem?.elemset || []).flatMap((g) => [...(g.querySelectorAll?.('.abcjs-tab-number') || [])])
+          chiffres.forEach((c, k) => { if (hauteurs[k] !== undefined) c.classList.add(classeNote(hauteurs[k])) })
+        })
+      })
+    })
+  }
+}
 
 /** Charge abcjs une fois ; rend true quand il est prêt. */
 export async function chargerPartitions() {
@@ -72,6 +114,7 @@ export function partitionHtml(source, langue, largeur = 560) {
       foregroundColor: 'currentColor',
       ...(instrument ? { tablature: [{ instrument: 'guitar', label: '', tuning: TABLATURES[instrument], highestNote: "a'" }] } : {}),
     })
+    try { colorerNotes(tune) } catch { /* une partition non coloriée reste lisible */ }
     // Une partition dessinée l'emporte sur les avertissements d'abcjs (souvent bénins).
     const erreurs = (tune?.warnings || []).map((w) => String(w).replace(/<[^>]*>/g, ''))
     r = cible.querySelector('svg') && tune?.lines?.length

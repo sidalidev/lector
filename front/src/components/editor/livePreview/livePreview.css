@@ -508,7 +508,7 @@
 .lx-partition .abcjs-chord,
 .lx-partition .abcjs-chord tspan {
   font-weight: 600;
-  fill: var(--accent-text);
+  fill: var(--accent-text) !important;
 }
 
 .lx-partition .abcjs-lyric,

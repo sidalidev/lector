@@ -1,0 +1,63 @@
+/* La couleur de chaque note (notes.js), pour les grilles d'accords, les partitions
+   et le manche. Teintes assez soutenues pour se lire sur papier blanc ; --sur-note
+   est la couleur du chiffre posé sur un point de cette couleur. */
+.lx-n0 { --note: #D62839; --sur-note: #FFFFFF; }   /* Do (C), rouge */
+.lx-n1 { --note: #E2532F; --sur-note: #FFFFFF; }   /* Do♯ */
+.lx-n2 { --note: #EC8410; --sur-note: #1D1A16; }   /* Ré (D), orange */
+.lx-n3 { --note: #E0A00C; --sur-note: #1D1A16; }   /* Ré♯ */
+.lx-n4 { --note: #C29600; --sur-note: #1D1A16; }   /* Mi (E), jaune */
+.lx-n5 { --note: #2F9E4F; --sur-note: #FFFFFF; }   /* Fa (F), vert */
+.lx-n6 { --note: #179487; --sur-note: #FFFFFF; }   /* Fa♯ */
+.lx-n7 { --note: #2475D6; --sur-note: #FFFFFF; }   /* Sol (G), bleu */
+.lx-n8 { --note: #3A55CF; --sur-note: #FFFFFF; }   /* Sol♯ */
+.lx-n9 { --note: #4B3AC0; --sur-note: #FFFFFF; }   /* La (A), indigo */
+.lx-n10 { --note: #7A38BF; --sur-note: #FFFFFF; }  /* La♯ */
+.lx-n11 { --note: #A1369F; --sur-note: #FFFFFF; }  /* Si (B), violet */
+
+/* Écran sombre : les mêmes teintes, plus claires (le livret reste sur papier blanc). */
+@media screen and (prefers-color-scheme: dark) {
+  .cm-editor .lx-n0 { --note: #FF6B78; }
+  .cm-editor .lx-n1 { --note: #FF8462; }
+  .cm-editor .lx-n2 { --note: #FFA54D; }
+  .cm-editor .lx-n3 { --note: #FFC247; }
+  .cm-editor .lx-n4 { --note: #FFD94A; }
+  .cm-editor .lx-n5 { --note: #62D184; }
+  .cm-editor .lx-n6 { --note: #4BD0C0; }
+  .cm-editor .lx-n7 { --note: #63A4FF; }
+  .cm-editor .lx-n8 { --note: #7C8FFF; }
+  .cm-editor .lx-n9 { --note: #9486FF; }
+  .cm-editor .lx-n10 { --note: #B48BFF; }
+  .cm-editor .lx-n11 { --note: #E07FDB; }
+  .cm-editor [class*="lx-n"] { --sur-note: #1D1A16; }
+}
+
+/* Grilles d'accords : le point a la couleur de sa note, le doigt reste lisible dessus. */
+.lx-accord .lx-point[class*="lx-n"] { fill: var(--note); }
+.lx-accord .lx-doigt[class*="lx-n"] { fill: var(--sur-note); }
+.lx-accord .lx-vide[class*="lx-n"] { stroke: var(--note); stroke-width: 1.4; opacity: 1; }
+
+/* Partitions : tête, hampe et nom de la note ; chiffre de la tablature. */
+.lx-partition .lx-note path,
+.lx-partition .lx-note text,
+.lx-partition .lx-note tspan { fill: var(--note); }
+.lx-partition .abcjs-tab-number[class*="lx-n"] { fill: var(--note); font-weight: 700; }
+
+/* Le manche : traits fins, notes en couleur, un liseré couleur du fond autour des noms. */
+.lx-manche { --fond-manche: var(--bg-primary); color: var(--text-primary); }
+.lx-manche svg { display: block; width: 100%; max-width: 430px; height: auto; }
+.lx-m-corde { stroke: currentColor; stroke-width: 0.8; opacity: 0.35; }
+.lx-m-case { stroke: currentColor; stroke-width: 0.8; opacity: 0.28; }
+.lx-m-sillet { stroke: currentColor; stroke-width: 3; stroke-linecap: round; opacity: 0.8; }
+.lx-m-repere { fill: currentColor; opacity: 0.45; }
+.lx-m-numero { fill: currentColor; opacity: 0.55; font: 500 9px var(--font-sans); }
+.lx-m-entete { fill: var(--note); font: 700 10.5px var(--font-sans); }
+.lx-m-note {
+  fill: var(--note);
+  font: 700 10.5px var(--font-sans);
+  paint-order: stroke;
+  stroke: var(--fond-manche);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.lx-m-note.alteree { font-size: 8.5px; font-weight: 500; }
+.lx-m-en { font-weight: 500; }
