@@ -5,10 +5,11 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ChevronLeft, ChevronRight, FileDown, Printer, X } from 'lucide-react'
 import { t } from '../services/i18n'
-import { dossierDeLaNote, texteDuDossier } from '../services/livretDossier'
+import { dossierDeLaNote, lireNote, texteDuDossier } from '../services/livretDossier'
 import { accordsHtml, estBlocAccords } from './editor/livePreview/accords'
 import { chargerPartitions, estBlocPartition, partitionHtml } from './editor/livePreview/partition'
 import { estBlocManche, mancheHtml } from './editor/livePreview/manche'
+import { estBlocInstrument, instrumentHtml } from './editor/livePreview/instrument'
 import { classeNote, colorerNomsDansDom, decouperNoms } from './editor/livePreview/notes'
 import './editor/livePreview/notes.css'
 import './Livret.css'
@@ -27,6 +28,14 @@ const MAX_SOMMAIRE = 24
 // Largeur de mise en page des portées (abcjs), ramenée ensuite à la largeur du texte.
 const LARGEUR_PARTITION = 520
 const RELIURE_KEY = 'lector-livret-reliure'
+// Les dossiers qu'on imprime en entier : le livret s'y rouvre sur « tout le dossier ».
+const DOSSIERS_KEY = 'lector-livret-dossiers'
+const dossiersEntiers = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(DOSSIERS_KEY) || '[]')
+    return Array.isArray(v) ? v : []
+  } catch { return [] }
+}
 
 // Les emojis sortent en gris à l'impression : retirés des titres courants, du sommaire et de la couverture.
 const sansEmoji = (txt) => String(txt).replace(/[\p{Extended_Pictographic}️‍]/gu, '').replace(/\s+/g, ' ').trim()
@@ -43,9 +52,9 @@ const titreDe = (h) => {
 const avecNotes = (txt) => decouperNoms(txt).map((p, i) => (p.hauteur === null ? p.texte
   : <span key={i} className={`lx-nommee ${classeNote(p.hauteur)}`}>{p.texte}</span>))
 
-// Découpe le texte en pages. Ajoute une page blanche avant chaque chapitre qui
-// tomberait à gauche, et relève chapitres, sections et sommaire avec leur page.
-function paginer(texte) {
+// Le Markdown mis en forme pour le livret, dans un bloc hors de la page : HTML,
+// dessins (accords, partitions, manche, instrument), typographie, notes en couleur.
+function mettreEnForme(texte) {
   // Le Markdown en HTML : rendu hors écran, de façon synchrone, puis relu.
   const source = document.createElement('div')
   const racine = createRoot(source)
@@ -63,6 +72,7 @@ function paginer(texte) {
     const dessin = estBlocAccords(langue) ? accordsHtml(code.textContent, langue)
       : estBlocPartition(langue) ? partitionHtml(code.textContent, langue, LARGEUR_PARTITION)?.html
       : estBlocManche(langue) ? mancheHtml(code.textContent, langue)
+      : estBlocInstrument(langue) ? instrumentHtml(code.textContent, langue)
       : null
     if (dessin) code.parentElement.outerHTML = dessin
   }
@@ -76,6 +86,22 @@ function paginer(texte) {
   }
   // Chaque note nommée, « Do (C) », « La m (Am) », à la couleur de sa note.
   colorerNomsDansDom(m)
+  return m
+}
+
+// Une note « Couverture » ou « Dos » : son contenu mis en forme, sans titre 1
+// (la couverture porte déjà le titre du livret).
+function illustration(texte) {
+  if (!String(texte || '').trim()) return ''
+  const m = mettreEnForme(texte)
+  for (const h of m.querySelectorAll('h1')) h.remove()
+  return m.innerHTML.trim()
+}
+
+// Découpe le texte en pages. Ajoute une page blanche avant chaque chapitre qui
+// tomberait à gauche, et relève chapitres, sections et sommaire avec leur page.
+function paginer(texte) {
+  const m = mettreEnForme(texte)
   // Plusieurs titres 1 : des chapitres, numérotés au-dessus de leur titre.
   const chapitres = m.querySelectorAll('h1').length > 1
   if (chapitres) m.classList.add('lv-chapitres')
@@ -122,15 +148,18 @@ function titreSommaire(texte) {
   return fr > en ? 'Sommaire' : t('booklet.contents')
 }
 
-function construirePages(texte, nom, titreImpose) {
+function construirePages(texte, nom, titreImpose, { couverture = '', dos = '' } = {}) {
   const { html, chapitres, nb, sections, debuts, titre, entrees } = paginer(texte)
-  const pages = [{ type: 'couverture' }, entrees.length ? { type: 'sommaire', entrees, titre: titreSommaire(texte) } : { type: 'vide' }]
+  const pages = [{ type: 'couverture', art: illustration(couverture) }, entrees.length ? { type: 'sommaire', entrees, titre: titreSommaire(texte) } : { type: 'vide' }]
   for (let k = 0; k < nb; k++) {
     const sec = sections.filter((c) => c.page <= k).pop()
     // Pas de titre courant sur la page où commence un chapitre : son grand titre suffit.
     pages.push({ type: 'texte', k, chapitre: sec?.titre || '', debut: debuts.includes(k), chapitres })
   }
-  while (pages.length % 4) pages.push({ type: 'vide' })
+  // Le dos du livret : la dernière page, après les pages blanches qui complètent les feuilles.
+  const artDos = illustration(dos)
+  while ((pages.length + (artDos ? 1 : 0)) % 4) pages.push({ type: 'vide' })
+  if (artDos) pages.push({ type: 'dos', art: artDos })
   // La couverture et le titre courant de gauche : le titre imposé (dossier), sinon le premier titre de la note.
   return { pages, html, titre: sansEmoji(titreImpose || '') || titre || sansEmoji(nom) }
 }
@@ -139,7 +168,15 @@ function Page({ numero, page, html, nom }) {
   const droite = numero % 2 === 1
   const marges = { paddingTop: M_HAUT, paddingBottom: M_BAS, paddingLeft: droite ? M_INT : M_EXT, paddingRight: droite ? M_EXT : M_INT }
   if (page.type === 'couverture') {
-    return <div className="lv-page lv-couv"><h1>{avecNotes(nom)}</h1><div className="lv-filet" /></div>
+    return (
+      <div className={`lv-page lv-couv${page.art ? ' lv-illustree' : ''}`}>
+        <h1>{avecNotes(nom)}</h1><div className="lv-filet" />
+        {page.art && <div className="lv-couv-art" dangerouslySetInnerHTML={{ __html: page.art }} />}
+      </div>
+    )
+  }
+  if (page.type === 'dos') {
+    return <div className="lv-page lv-couv lv-dos"><div className="lv-couv-art" dangerouslySetInnerHTML={{ __html: page.art }} /></div>
   }
   if (page.type === 'vide') return <div className="lv-page" />
   if (page.type === 'sommaire') {
@@ -213,7 +250,12 @@ export default function Livret({ texte, nom, filePath, rootDirPath, onClose }) {
   // Le dossier de la note : proposé quand il contient au moins deux notes.
   useEffect(() => {
     let annule = false
-    dossierDeLaNote(filePath, rootDirPath).then((d) => { if (!annule) setDossier(d) }).catch(() => {})
+    dossierDeLaNote(filePath, rootDirPath).then((d) => {
+      if (annule) return
+      setDossier(d)
+      // Un dossier déjà imprimé en entier se rouvre en entier.
+      if (d && dossiersEntiers().includes(d.chemin)) setMode('dossier')
+    }).catch(() => {})
     return () => { annule = true }
   }, [filePath, rootDirPath])
 
@@ -227,16 +269,30 @@ export default function Livret({ texte, nom, filePath, rootDirPath, onClose }) {
       await Promise.all(polices.map((p) => document.fonts.load(p).catch(() => null)))
       let source = texte
       let titreImpose = null
+      let couverture = ''
+      let dos = ''
       if (mode === 'dossier' && dossier) {
-        source = await texteDuDossier(dossier)
+        ;[source, couverture, dos] = await Promise.all([
+          texteDuDossier(dossier),
+          dossier.couverture ? lireNote(dossier.couverture) : '',
+          dossier.dos ? lireNote(dossier.dos) : '',
+        ])
         titreImpose = dossier.nom
       }
       // Des partitions : abcjs chargé avant la mise en pages, qui reste synchrone.
-      if (/^\s*(```|~~~)\s*abc/im.test(source)) await chargerPartitions()
-      if (!annule) setMise(construirePages(source, nom, titreImpose))
+      if (/^\s*(```|~~~)\s*abc/im.test(`${source}\n${couverture}\n${dos}`)) await chargerPartitions()
+      if (!annule) setMise(construirePages(source, nom, titreImpose, { couverture, dos }))
     })()
     return () => { annule = true }
   }, [texte, nom, mode, dossier])
+
+  const choisirMode = (m) => {
+    setMode(m)
+    if (!dossier?.chemin) return
+    const liste = dossiersEntiers().filter((c) => c !== dossier.chemin)
+    if (m === 'dossier') liste.unshift(dossier.chemin)
+    try { localStorage.setItem(DOSSIERS_KEY, JSON.stringify(liste.slice(0, 30))) } catch { /* rien */ }
+  }
 
   const choisirReliure = (r) => {
     setReliure(r)
@@ -249,8 +305,8 @@ export default function Livret({ texte, nom, filePath, rootDirPath, onClose }) {
       <div className="lv-choix">
         {dossier && (
           <div className="lv-seg" role="group">
-            <button className={mode === 'note' ? 'actif' : ''} onClick={() => setMode('note')}>{t('booklet.thisNote')}</button>
-            <button className={mode === 'dossier' ? 'actif' : ''} onClick={() => setMode('dossier')}>{t('booklet.thisFolder', { n: dossier.chemins.length })}</button>
+            <button className={mode === 'note' ? 'actif' : ''} onClick={() => choisirMode('note')}>{t('booklet.thisNote')}</button>
+            <button className={mode === 'dossier' ? 'actif' : ''} onClick={() => choisirMode('dossier')}>{t('booklet.thisFolder', { n: dossier.chemins.length })}</button>
           </div>
         )}
         <div className="lv-seg" role="group">

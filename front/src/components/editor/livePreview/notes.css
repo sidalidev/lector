@@ -82,3 +82,20 @@
 }
 .lx-m-note.alteree { font-size: 8.5px; font-weight: 500; }
 .lx-m-en { font-weight: 500; }
+
+/* L'instrument dessiné (instrument.js) : au trait, les cordes à la couleur de leur note. */
+.lx-instrument { color: var(--text-primary); }
+.lx-instrument svg { display: block; margin: 0 auto; height: 440px; width: auto; max-width: 100%; overflow: visible; }
+.lx-instrument.lx-i-couche svg { height: auto; width: 100%; max-width: 440px; }
+.lx-instrument svg * { vector-effect: non-scaling-stroke; }
+.lx-i-trait, .lx-i-fin, .lx-i-leger, .lx-i-barrette, .lx-i-sillet, .lx-i-rosace, .lx-i-corde, .lx-i-renvoi { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.lx-i-trait { stroke-width: 1.15px; }
+.lx-i-fin { stroke-width: 0.75px; }
+.lx-i-leger { stroke-width: 0.7px; opacity: 0.45; }
+.lx-i-barrette { stroke-width: 0.75px; opacity: 0.55; }
+.lx-i-sillet { stroke-width: 2.2px; }
+.lx-i-rosace { stroke: var(--accent); stroke-width: 0.8px; }
+.lx-i-corde { stroke: var(--note); stroke-width: 1px; }
+.lx-i-renvoi { stroke-width: 0.6px; opacity: 0.45; }
+.lx-i-point { fill: currentColor; opacity: 0.6; }
+.lx-i-nom { fill: currentColor; font-family: var(--font-sans); font-weight: 600; }

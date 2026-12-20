@@ -15,6 +15,20 @@
 .lv-couv{flex-direction:column}
 .lv-couv h1{font:800 34px/1.12 var(--font-display);letter-spacing:-0.02em;margin:0;max-width:400px}
 .lv-couv .lv-filet{width:48px;height:2px;background:#6E2A22;margin:22px auto 0;border-radius:1px}
+/* Couverture illustrée (note « Couverture » du dossier) : le titre en haut, le dessin dessous ;
+   le dos du livret (note « Dos ») : le dessin seul, au milieu. */
+.lv-couv.lv-illustree{justify-content:flex-start;padding-top:84px}
+.lv-couv-art{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:30px 0 56px;font-size:12.5px;line-height:1.5;color:#1d1a16}
+.lv-dos .lv-couv-art{margin:96px 0}
+.lv-couv-art .lx-instrument{flex:1;min-height:0;width:100%}
+.lv-couv-art .lx-instrument svg{height:100%;width:auto;max-width:100%}
+.lv-page .lx-instrument{color:#1d1a16}
+.lv-page .lx-i-rosace{stroke:#6E2A22}
+.lv-flux .lx-instrument{margin:8px 0 12px;break-inside:avoid}
+.lv-flux .lx-instrument svg{height:350px}
+.lv-couv-art .lx-i-trait{stroke-width:1.45px}
+.lv-couv-art .lx-i-corde{stroke-width:1.15px}
+.lv-flux .lx-instrument.lx-i-couche svg{height:auto;width:100%;max-width:400px}
 .lv-fenetre{overflow:hidden;position:relative}
 .lv-titre-courant{position:absolute;top:36px;font:600 8.5px/1 var(--font-sans);letter-spacing:.12em;text-transform:uppercase;color:#8a8279;max-width:330px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lv-titre-courant.gauche{left:45px}.lv-titre-courant.droite{right:45px}

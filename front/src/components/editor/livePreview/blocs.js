@@ -13,6 +13,7 @@ import { rendre, rendu } from './diagramme.js'
 import { accordsHtml, estBlocAccords } from './accords.js'
 import { estBlocPartition, partitionHtml, rendrePartition } from './partition.js'
 import { estBlocManche, mancheHtml } from './manche.js'
+import { estBlocInstrument, instrumentHtml } from './instrument.js'
 import { colorerNomsDansDom } from './notes.js'
 
 // --- Focus de l'éditeur, connu de l'état (sans focus : tout est rendu) ---
@@ -44,7 +45,7 @@ export function trouverBlocs(state) {
       if (n.name === 'FencedCode') {
         const info = n.node.getChild('CodeInfo')
         const langue = info ? doc.sliceString(info.from, info.to).trim().toLowerCase() : ''
-        const type = langue === 'mermaid' ? 'mermaid' : estBlocAccords(langue) ? 'accords' : estBlocPartition(langue) ? 'partition' : estBlocManche(langue) ? 'manche' : null
+        const type = langue === 'mermaid' ? 'mermaid' : estBlocAccords(langue) ? 'accords' : estBlocPartition(langue) ? 'partition' : estBlocManche(langue) ? 'manche' : estBlocInstrument(langue) ? 'instrument' : null
         if (type) {
           const code = n.node.getChild('CodeText')
           const from = doc.lineAt(n.from).from
@@ -153,6 +154,20 @@ class MancheWidget extends WidgetType {
   ignoreEvent() { return false }
 }
 
+// Instrument : dessiné tout de suite, de face ou de dos.
+class InstrumentWidget extends WidgetType {
+  constructor(texte, langue) { super(); this.texte = texte; this.langue = langue }
+  eq(autre) { return autre.texte === this.texte && autre.langue === this.langue }
+  get estimatedHeight() { return /couch|lying|horizontal/i.test(this.texte) ? 160 : 450 }
+  toDOM() {
+    const el = document.createElement('div')
+    el.className = 'cm-lp-bloc cm-lp-instrument'
+    el.innerHTML = instrumentHtml(this.texte, this.langue) || ''
+    return el
+  }
+  ignoreEvent() { return false }
+}
+
 // Partition : abcjs se charge à la première, puis les portées se dessinent
 // sur place (largeur de mise en page fixe, la portée suit la largeur de la note).
 class PartitionWidget extends WidgetType {
@@ -236,6 +251,7 @@ function decorer(state, blocs) {
       : b.type === 'accords' ? new AccordsWidget(b.texte, b.langue)
       : b.type === 'partition' ? new PartitionWidget(b.texte, b.langue)
       : b.type === 'manche' ? new MancheWidget(b.texte, b.langue)
+      : b.type === 'instrument' ? new InstrumentWidget(b.texte, b.langue)
       : new TableauWidget(b.texte)
     deco.push(Decoration.replace({ widget, block: true }).range(b.from, b.to))
   }

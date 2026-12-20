@@ -353,6 +353,18 @@ pre code {
   -webkit-app-region: drag;
 }
 
+/* Un voile plein écran recouvre la barre de titre : dans l'app de bureau, ses
+   boutons du haut doivent recevoir le clic au lieu de déplacer la fenêtre. */
+.lv-fond,
+.fullscreen-overlay,
+.historique-voile,
+.command-palette-overlay,
+.collab-voile,
+.new-file-overlay,
+.mobile-popover-backdrop {
+  -webkit-app-region: no-drag;
+}
+
 /* Global Animations */
 @keyframes springIn {
   0% { transform: scale(0.9); opacity: 0; }
