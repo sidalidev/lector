@@ -146,6 +146,7 @@ function App() {
   const [showRecent, setShowRecent] = useState(false);
   const [recents, setRecents] = useState(() => lireRecents());
   const [showNewTask, setShowNewTask] = useState(false);
+  const [demandeListe, setDemandeListe] = useState(0); // palette : « New list »
   const [toast, setToast] = useState(null);
   const etatTaches = useSyncExternalStore(rappels.abonner, rappels.etatTaches);
   const todayCount = useMemo(() => {
@@ -1222,6 +1223,8 @@ function App() {
                   onOpenTask={ouvrirTache}
                   onNewTask={handleNewTask}
                   onNoteChanged={handleTodayNoteChanged}
+                  onNotesChanged={() => setSidebarRefreshKey(k => k + 1)}
+                  newListRequest={demandeListe}
                 />
               </Suspense>
             </ErrorBoundary>
@@ -1313,6 +1316,7 @@ function App() {
                 case 'import': handleImport(); break;
                 case 'new-task': handleNewTask(); break;
                 case 'today': openToday(); break;
+                case 'new-list': openToday(); setDemandeListe(n => n + 1); break;
                 case 'ruler': setShowRuler(prev => !prev); break;
                 case 'sounds': basculerSons(); break;
                 case 'print': if (currentDoc) printDocument(); break;

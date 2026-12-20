@@ -1,4 +1,5 @@
-/* Vue Today : tâches datées de toutes les notes. */
+/* Page Tasks : les rappels et les listes, en cartes. La vue Recent reprend
+   son en-tête, ses sections et ses lignes. */
 
 .today-view {
   height: 100%;
@@ -53,6 +54,17 @@
   transition: transform 0.1s ease;
 }
 .today-new:active { transform: scale(0.97); }
+.today-new.secondary {
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent-text);
+}
+
+.today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
 
 .today-note,
 .today-error {
@@ -85,22 +97,12 @@
 .today-section { margin-top: 28px; }
 
 .today-section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0 0 8px;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.4px;
   text-transform: uppercase;
   color: var(--text-muted);
-}
-.today-section.late .today-section-title { color: var(--accent-text); }
-
-.today-section-count {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.8;
 }
 
 .today-list {
@@ -111,6 +113,140 @@
   background: var(--bg-secondary);
 }
 
+/* --- Les cartes : rappels, puis listes --- */
+
+.today-inner.board { max-width: 1080px; }
+
+.tasks-group { margin-top: 28px; }
+
+.tasks-group-title {
+  margin: 0 0 10px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Une grille, pas des colonnes : cocher ou ajouter ne déplace aucune carte. */
+.tasks-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.task-card {
+  min-width: 0;
+  padding: 6px 0 8px;
+  border-radius: var(--radius-card);
+  background: var(--bg-secondary);
+}
+
+.task-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 14px 0 16px;
+}
+
+.task-card-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 0;
+  border: none;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+.task-card-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-card-title svg { flex-shrink: 0; color: var(--accent-icon); }
+button.task-card-title { cursor: pointer; border-radius: var(--radius-sm); }
+button.task-card-title:active { opacity: 0.7; }
+.task-card.late .task-card-title { color: var(--accent-text); }
+
+.task-card-count {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  background: var(--bg-primary);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.task-card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.task-card-empty {
+  margin: 0;
+  padding: 2px 16px 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.task-card-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin: 0 0 0 6px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.task-card-more:active { opacity: 0.7; }
+
+/* Ajouter une ligne à la note de la carte : le « + » s'aligne sur les cases. */
+.task-card-add {
+  display: flex;
+  align-items: center;
+  margin: 0 12px 0 4px;
+  color: var(--text-muted);
+}
+.task-card-add svg { flex-shrink: 0; width: 44px; }
+.task-card-add input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15.5px;
+  color: var(--text-primary);
+  outline: none;
+}
+.task-card-add input::placeholder { color: var(--text-muted); opacity: 1; }
+.task-card-add:focus-within { color: var(--accent-icon); }
+.task-card-add input:focus-visible { box-shadow: inset 0 -2px 0 var(--accent); }
+
 .today-task {
   display: flex;
   align-items: center;
@@ -119,6 +255,26 @@
   padding: 0 8px 0 4px;
 }
 .today-task + .today-task { border-top: 1px solid var(--border); }
+.task-card .today-task { min-height: 44px; padding: 0 12px 0 4px; border-top: none; }
+.task-card .today-task-body { padding: 8px 4px; }
+.task-card .today-task-text { font-size: 15.5px; }
+.today-task.pending { opacity: 0.55; }
+.today-task.pending .today-task-body { cursor: default; }
+
+/* Une ligne qui part s'écrire : la place de sa case, en pointillé. */
+.today-check-ghost {
+  flex-shrink: 0;
+  position: relative;
+  width: 44px;
+  height: 44px;
+}
+.today-check-ghost::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border: 2px dashed var(--text-muted);
+  border-radius: 50%;
+}
 
 .today-check {
   appearance: none;
@@ -177,7 +333,7 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.today-task.done .today-task-text { color: var(--text-muted); }
+.today-task.done .today-task-text { color: var(--text-muted); text-decoration: line-through; }
 
 .today-task-meta {
   display: flex;
@@ -186,42 +342,14 @@
   font-size: 13px;
   color: var(--text-muted);
 }
-.today-section.late .today-task-when { color: var(--accent-text); }
-.today-task-note::before { content: '·'; margin-right: 10px; }
+.today-task.late .today-task-when { color: var(--accent-text); }
+.today-task-when + .today-task-note::before { content: '·'; margin-right: 10px; }
 
 .today-placeholder {
   min-height: 160px;
   padding: 24px 4px;
   color: var(--text-muted);
   font-size: 15px;
-}
-
-.today-empty {
-  margin-top: 32px;
-  padding: 28px 24px;
-  border-radius: var(--radius-card);
-  background: var(--bg-secondary);
-}
-.today-empty-title {
-  margin: 0 0 8px;
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.today-empty-hint {
-  margin: 0 0 14px;
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-.today-empty-example {
-  display: inline-block;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-primary);
-  font-size: 14px;
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
 }
 
 .today-end {
@@ -233,6 +361,8 @@
 @media (max-width: 768px) {
   .today-inner { padding: 24px 16px 140px; }
   .today-header { align-items: flex-start; flex-direction: column; }
+  /* Sous 16 px, iOS agrandit la page à la prise du champ. */
+  .task-card-add input { font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

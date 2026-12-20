@@ -11,9 +11,10 @@ const chokidar = require('chokidar')
  * @param {() => void} o.onChange
  * @param {(kind: string, relPath: string) => void} [o.log]
  * @param {(relPath: string) => boolean} [o.filtre]  fichiers dont le changement déclenche une synchro
- * @param {number} [o.debounceMs]
+ * @param {number} [o.debounceMs]  attente après le dernier changement ; chaque fichier est déjà
+ *   stable (awaitWriteFinish), ce délai ne sert qu'à regrouper une rafale
  */
-function watch(vaultRoot, { onChange, log, filtre = () => true, debounceMs = 2000 }) {
+function watch(vaultRoot, { onChange, log, filtre = () => true, debounceMs = 500 }) {
   const watcher = chokidar.watch(vaultRoot, {
     ignored: (p) => {
       const rel = path.relative(vaultRoot, p)

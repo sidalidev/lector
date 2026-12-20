@@ -415,7 +415,7 @@ const en = {
 
   // Document de bienvenue (iOS, premier lancement)
   'welcome.fileName': 'Welcome to Lector',
-  'welcome.content': '# Welcome to Lector\n\nThis is a note. Tap anywhere and write: it is saved and synced by itself, end-to-end encrypted.\n\n- **New note** starts a note, named after its first line\n- **Tools** imports your old Markdown files\n- **Offline** works too: everything leaves when the network is back\n- [ ] Tap this box to check it\n\n## Reminders\n\nGive a task a date, and Lector reminds you:\n\n```\n- [ ] Call the bank ⏰ 2027-03-02 14:30\n- [ ] Pay rent 📅 2027-03-05\n```\n\n**Tasks**, at the top of your notes, gathers what is due this week.\n',
+  'welcome.content': '# Welcome to Lector\n\nThis is a note. Tap anywhere and write: it is saved and synced by itself, end-to-end encrypted.\n\n- **New note** starts a note, named after its first line\n- **Tools** imports your old Markdown files\n- **Offline** works too: everything leaves when the network is back\n- [ ] Tap this box to check it\n\n## Reminders\n\nGive a task a date, and Lector reminds you:\n\n```\n- [ ] Call the bank ⏰ 2027-03-02 14:30\n- [ ] Pay rent 📅 2027-03-05\n```\n\n**Tasks**, at the top of your notes, gathers your reminders and your lists.\n',
 
   // Zone: Tasks and reminders
   'tasks.today': 'Tasks',
@@ -449,10 +449,28 @@ const en = {
   'tasks.desktopRunning': 'Reminders appear while Lector is running.',
   'tasks.changed': 'This note changed in the meantime. Open it to check the task.',
   'tasks.writeFailed': 'This task could not be saved. Your note is unchanged.',
+  'tasks.reminders': 'Reminders',
+  'tasks.lists': 'Lists',
+  'tasks.inbox': 'Inbox',
+  'tasks.inboxEmpty': 'A task you add without choosing a list lands here.',
+  'tasks.newList': 'New list',
+  'tasks.listName': 'Name of the list',
+  'tasks.createList': 'Create list',
+  'tasks.listHint': 'A list is a note. Any note made mostly of checkboxes shows up here too.',
+  'tasks.listsHint': 'A note made mostly of checkboxes shows up here as a list.',
+  'tasks.addItem': 'Add an item',
+  'tasks.addToInbox': 'Add a task',
+  'tasks.addTo': 'Add to {name}',
+  'tasks.more': '{n} more',
+  'tasks.showAll': 'Show all',
+  'tasks.showLess': 'Show less',
+  'tasks.allDone': 'All done',
   'cmd.today': 'Tasks',
-  'cmd.todayDesc': 'Overdue tasks, today and the next 7 days',
+  'cmd.todayDesc': 'Your reminders, your Inbox and your lists',
   'cmd.newTask': 'New task',
   'cmd.newTaskDesc': 'Add a task to Inbox.md, with an optional reminder',
+  'cmd.newList': 'New list',
+  'cmd.newListDesc': 'Start a checklist: groceries, packing, ideas',
 
   // Zone: Android update (AppUpdatePlugin)
   'cmd.ruler': 'Reading ruler',

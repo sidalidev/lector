@@ -108,13 +108,19 @@ export function analyserLigne(ligne) {
   }
 }
 
+// Lignes qui ne pèsent pas contre une liste : titres et filets de séparation.
+const TITRE_OU_FILET = /^[ \t]*(?:#{1,6}(?:[ \t]|$)|(?:[-*_][ \t]*){3,}$)/
+
 /**
- * Toutes les tâches d'une note : [{ chemin, ligne (1 = première ligne du fichier), ... }].
- * Ignore le bloc de code (``` et ~~~), l'en-tête YAML et le bloc lector-generated.
+ * Une note vue par la page Tasks : { taches, autres }. `taches` : voir
+ * analyserNote. `autres` : le nombre de lignes de texte qui ne sont pas des
+ * tâches (lignes vides, titres, filets, en-tête YAML et bloc lector-generated
+ * non comptés ; une ligne de code compte).
  */
-export function analyserNote(contenu, chemin = '') {
+export function resumerNote(contenu, chemin = '') {
   const lignes = String(contenu ?? '').split('\n')
   const taches = []
+  let autres = 0
   let clotureCode = null
   let dansGenere = false
   let enTete = lignes[0]?.replace(/\r$/, '') === '---'
@@ -139,11 +145,84 @@ export function analyserNote(contenu, chemin = '') {
       else if (marque[0] === clotureCode[0] && marque.length >= clotureCode.length) clotureCode = null
       continue
     }
-    if (clotureCode !== null) continue
+    if (clotureCode !== null) {
+      if (ligne.trim()) autres++
+      continue
+    }
     const t = analyserLigne(ligne)
     if (t) taches.push({ chemin, ligne: i + 1, ...t })
+    else if (ligne.trim() && !TITRE_OU_FILET.test(ligne)) autres++
   }
-  return taches
+  return { taches, autres }
+}
+
+/**
+ * Toutes les tâches d'une note : [{ chemin, ligne (1 = première ligne du fichier), ... }].
+ * Ignore le bloc de code (``` et ~~~), l'en-tête YAML et le bloc lector-generated.
+ */
+export function analyserNote(contenu, chemin = '') {
+  return resumerNote(contenu, chemin).taches
+}
+
+/**
+ * Vrai pour une note faite surtout de cases à cocher (au moins une tâche, et
+ * pas plus de lignes de texte que de tâches) : la page Tasks en fait une liste.
+ */
+export function estListe(nbTaches, autres) {
+  return nbTaches > 0 && nbTaches >= autres
+}
+
+/**
+ * Les listes de la page Tasks, une carte par note :
+ * [{ chemin, nom, inbox, ouvertes, faites, total }].
+ * - une note surtout faite de cases (estListe), où qu'elle soit rangée ;
+ * - la note Inbox, toujours, en premier (chemin null tant qu'elle n'a pas de
+ *   tâche) : celle du chemin `inbox` s'il est donné (racine du vault), sinon
+ *   la note nommée Inbox la plus proche de la racine ;
+ * - `vides` : les listes créées sur cet appareil qui n'ont pas encore de tâche.
+ * `ouvertes` et `faites` (cochées aujourd'hui, pour pouvoir les décocher) sont
+ * dans l'ordre de la note. Tri : Inbox, puis par nom.
+ */
+export function vueListes(taches, { autres = {}, vides = [], inbox: cheminInbox = null, maintenant = Date.now() } = {}) {
+  const aujourdhui = jourLocal(maintenant)
+  const parNote = new Map()
+  for (const t of taches) {
+    if (!parNote.has(t.chemin)) parNote.set(t.chemin, [])
+    parNote.get(t.chemin).push(t)
+  }
+  const estInbox = cheminInbox
+    ? (chemin) => chemin === cheminInbox
+    : (chemin) => nomDeNote(chemin).toLowerCase() === 'inbox'
+  const profondeur = (chemin) => chemin.split('/').length
+  const avant = (a, b) => profondeur(a) - profondeur(b) || (a < b ? -1 : 1)
+  const cartes = []
+  let inbox = null
+  for (const [chemin, liste] of parNote) {
+    const boite = estInbox(chemin)
+    if (!boite && !estListe(liste.length, autres[chemin] ?? Infinity)) continue
+    liste.sort((a, b) => a.ligne - b.ligne)
+    const carte = {
+      chemin,
+      nom: nomDeNote(chemin),
+      inbox: false,
+      ouvertes: liste.filter((t) => !t.fait),
+      faites: liste.filter((t) => t.fait && t.faitLe === aujourdhui),
+      total: liste.length,
+    }
+    // Une seule Inbox : la plus proche de la racine, les autres restent des listes.
+    if (boite && (!inbox || avant(chemin, inbox.chemin) < 0)) inbox = carte
+    cartes.push(carte)
+  }
+  for (const chemin of vides) {
+    if (parNote.has(chemin) || cartes.some((c) => c.chemin === chemin)) continue
+    const carte = { chemin, nom: nomDeNote(chemin), inbox: false, ouvertes: [], faites: [], total: 0 }
+    if (estInbox(chemin) && !inbox) inbox = carte
+    cartes.push(carte)
+  }
+  if (inbox) inbox.inbox = true
+  else cartes.push({ chemin: null, nom: 'Inbox', inbox: true, ouvertes: [], faites: [], total: 0 })
+  const noms = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+  return cartes.sort((a, b) => (b.inbox - a.inbox) || noms.compare(a.nom, b.nom) || ((a.chemin || '') < (b.chemin || '') ? -1 : 1))
 }
 
 /**
@@ -297,16 +376,34 @@ export function ligneTache(texte, { date, heure } = {}) {
 }
 
 /**
- * Contenu de Inbox.md après ajout de `ligne` : créé avec un titre s'il n'existe
- * pas, sinon la ligne s'ajoute à la fin du texte (avant un bloc lector-generated).
+ * Contenu d'une liste après ajout de `ligne` : créée avec son titre si elle
+ * n'existe pas, sinon la ligne s'ajoute à la fin du texte (avant un bloc
+ * lector-generated).
  */
-export function ajouterAInbox(existant, ligne) {
-  if (existant == null || existant === '') return `# Inbox\n\n${ligne}\n`
+export function ajouterALaListe(existant, ligne, titre = 'Inbox') {
+  if (existant == null || existant === '') return `# ${titre}\n\n${ligne}\n`
   const crlf = existant.includes('\r\n')
   const nl = crlf ? '\r\n' : '\n'
   const debut = existant.indexOf(DEBUT_GENERE)
   const avant = debut === -1 ? existant : existant.slice(0, debut)
   const apres = debut === -1 ? '' : existant.slice(debut)
   const corps = avant.replace(/[\r\n]+$/, '')
-  return `${corps}${nl}${ligne}${nl}${apres ? nl + apres : ''}`
+  // Sous un titre, une ligne vide avant la première tâche.
+  const saut = /(?:^|\n)[ \t]*#{1,6}[ \t][^\n]*$/.test(corps) ? nl + nl : nl
+  return `${corps}${saut}${ligne}${nl}${apres ? nl + apres : ''}`
+}
+
+/** Contenu de Inbox.md après ajout de `ligne` (voir ajouterALaListe). */
+export function ajouterAInbox(existant, ligne) {
+  return ajouterALaListe(existant, ligne, 'Inbox')
+}
+
+/**
+ * Nom de fichier d'une nouvelle liste, ou null si le nom est vide : une ligne,
+ * sans caractère interdit dans un nom de fichier, « .md » au bout.
+ */
+export function fichierDeListe(nom) {
+  const propre = String(nom || '').replace(/[\r\n]+/g, ' ').replace(/[/\\?%*:|"<>#^[\]]/g, '-').replace(/\s+/g, ' ').trim().replace(/^\.+/, '')
+  const sans = propre.replace(/\.(md|markdown)$/i, '').trim()
+  return sans ? `${sans}.md` : null
 }

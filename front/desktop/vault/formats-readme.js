@@ -4,7 +4,7 @@
 const fs = require('fs')
 const path = require('path')
 
-const LECTOR_FORMATS_VERSION = '2.3.3'
+const LECTOR_FORMATS_VERSION = '2.3.4'
 const FILE_NAME = 'LECTOR-FORMATS.md'
 
 const TEMPLATE = `---
@@ -31,6 +31,8 @@ on the line you are writing.
 - Lists, ordered and unordered, nested; Enter continues the list
 - Blockquotes \`>\` and horizontal rules \`---\`
 - Task lists \`- [ ]\` and \`- [x]\` with a checkbox
+- Reminders: end a task with \`⏰ 2027-03-02 14:30\` (date and time) or \`📅 2027-03-05\` (due that day, reminder at 9:00)
+- Lists: a note made mostly of checkboxes (at least as many tasks as lines of text, titles aside) shows up as a card in Tasks, next to Inbox.md
 - Tables (GFM), shown as a table until you click into them
 - Fenced code blocks, in a monospace font (no syntax colors)
 - Diagrams: \`\`\`mermaid blocks, drawn in the app's colors
@@ -40,7 +42,7 @@ on the line you are writing.
 - Chord diagrams: a \`\`\`chords block, one chord per line: name, frets, then fingers if you like (\`G xx0232 000132\`), \`x\` for a muted string. Name the block \`ukulele\`, \`guitalele\` or \`guitar\` to see the string names
 - Note names: a note takes its color (C red, D orange, E yellow, F green, G blue, A indigo, B violet) when you write it with its letter, Do (C), fa♯ (F♯), La m (Am), or alone between backticks with its capital: \`Do\`, \`Fa♯\`, \`La m\`, \`Sol 7\`
 - Links and bare URLs: a click opens them; \`[text](./other-doc.md)\` opens the note in Lector
-- Images \`![alt](path/to/image.png)\`: relative paths from the note, and \`https:\` URLs
+- Images \`![alt](path/to/image.png)\`: relative paths from the note, \`https:\` URLs, and \`data:image/\` images written in the note itself (a small SVG drawing travels with its note)
 
 ## Shown as plain text
 

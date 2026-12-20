@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Search, Sidebar, PanelRight, SquarePen, FolderInput, Cloud, Info, CalendarCheck, ListPlus, Share2, History, Ruler, Volume2, Printer, BookOpen, Clock, FileText, TextSearch,
+  Search, Sidebar, PanelRight, SquarePen, FolderInput, Cloud, Info, CalendarCheck, ListPlus, ListChecks, Share2, History, Ruler, Volume2, Printer, BookOpen, Clock, FileText, TextSearch,
 } from 'lucide-react';
 import normalizeSearch from '../utils/normalizeSearch';
 import { raccourci } from '../utils/raccourci';
@@ -95,6 +95,7 @@ function CommandPalette({ onClose, onCommand, onOpenNote, rootDirPath = null, no
         { id: 'global-search', label: t('cmd.globalSearch'), description: t('cmd.globalSearchDesc'), icon: TextSearch, keywords: 'search all notes everywhere full text find chercher partout', shortcut: raccourci('mod', 'shift', 'F') },
         { id: 'today', label: t('cmd.today'), description: t('cmd.todayDesc'), icon: CalendarCheck, keywords: 'tasks today todo due overdue reminders week agenda' },
         { id: 'new-task', label: t('cmd.newTask'), description: t('cmd.newTaskDesc'), icon: ListPlus, keywords: 'new task todo reminder inbox add rappel tache', shortcut: fileSystem.isElectron() ? raccourci('mod', 'N') : null },
+        { id: 'new-list', label: t('cmd.newList'), description: t('cmd.newListDesc'), icon: ListChecks, keywords: 'new list checklist groceries shopping packing courses liste keep' },
         { id: 'recent', label: t('cmd.recent'), description: t('cmd.recentDesc'), icon: Clock, keywords: 'recent recents history historique last opened notes ouvertes' },
         ...(rootDirPath === 'cloud://' ? [{ id: 'import', label: t('cmd.import'), description: t('cmd.importDesc'), icon: FolderInput, keywords: 'import folder markdown obsidian bear vault importer dossier' }] : []),
       ] : []),

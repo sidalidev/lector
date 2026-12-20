@@ -13,10 +13,13 @@
 // à la fin d'une synchro et après une écriture de Lector.
 
 import fileSystem from './fileSystem'
-import { analyserNote, rappelsAProgrammer, rappelsNatifs, tachesWidget, basculerTache, jourLocal, ligneTache, ajouterAInbox } from './taches/taches.js'
+import { resumerNote, rappelsAProgrammer, rappelsNatifs, tachesWidget, basculerTache, jourLocal, ligneTache, ajouterAInbox, ajouterALaListe, fichierDeListe, nomDeNote } from './taches/taches.js'
 import { cheminDans } from '../utils/chemins'
 
 const NOM_INBOX = 'Inbox.md'
+// Dossier des listes créées depuis la page Tasks (vault de la chaîne).
+const DOSSIER_LISTES = 'Lists'
+const CLE_LISTES_VIDES = 'lector-listes-vides'
 const MAX_DELAI_WEB = 24 * 60 * 60 * 1000 // un minuteur par jour au plus, réarmé à la relecture suivante
 const PARALLELE = 4
 
@@ -46,9 +49,12 @@ async function notifications() {
   return { LN: pluginNotif }
 }
 
-// --- État partagé (vue Today, barre latérale) ---
+// --- État partagé (page Tasks, barre latérale) ---
+// autres : pour chaque note qui a des tâches, son nombre de lignes de texte
+// (une note surtout faite de cases est une liste). chemins : toutes les notes
+// du vault, ou null si la liste n'est pas connue.
 
-let etat = { root: null, taches: [], pret: false, complet: true, maj: 0 }
+let etat = { root: null, taches: [], autres: {}, chemins: null, pret: false, complet: true, maj: 0 }
 const abonnes = new Set()
 
 export function etatTaches() { return etat }
@@ -90,17 +96,35 @@ async function enParallele(elements, fn) {
   await Promise.all(Array.from({ length: Math.min(PARALLELE, elements.length) }, travailleur))
 }
 
+const RIEN = { taches: [], autres: {}, chemins: null, complet: false }
+
+/** Tâches et lignes de texte des notes lues, note après note. */
+function releve() {
+  const taches = []
+  const autres = {}
+  const lire = (contenu, chemin) => {
+    const r = resumerNote(contenu, chemin)
+    if (!r.taches.length) return
+    taches.push(...r.taches)
+    autres[chemin] = r.autres
+  }
+  return { taches, autres, lire }
+}
+
 /**
- * Toutes les tâches du vault. `complet` est faux si une note n'a pas pu être lue :
- * on ne retire alors aucun rappel déjà programmé.
+ * Toutes les tâches du vault : { taches, autres, chemins, complet }. `complet`
+ * est faux si une note n'a pas pu être lue : on ne retire alors aucun rappel
+ * déjà programmé.
  */
 export async function collecterTaches(root) {
-  if (!root) return { taches: [], complet: false }
+  if (!root) return RIEN
 
   if (fileSystem.isElectron() && window.electron?.taches && !root.includes('://')) {
     const r = await window.electron.taches.collecter(root)
-    if (!r?.ok) return { taches: [], complet: false }
-    return { taches: r.notes.flatMap((n) => analyserNote(n.content, n.path)), complet: r.complet !== false }
+    if (!r?.ok) return RIEN
+    const { taches, autres, lire } = releve()
+    for (const n of r.notes) lire(n.content, n.path)
+    return { taches, autres, chemins: null, complet: r.complet !== false }
   }
 
   // Vault de la chaîne (navigateur, téléphone) : lu sur le relais, déchiffré ici.
@@ -110,31 +134,31 @@ export async function collecterTaches(root) {
     try {
       const vault = await chaine.vaultWebChaine()
       const liste = (await vault.lister()).filter((d) => estMarkdown(d.chemin))
-      const taches = []
+      const { taches, autres, lire } = releve()
       let complet = true
       await enParallele(liste, async (d) => {
         try {
-          taches.push(...analyserNote(await vault.lireTexte(d.chemin), `cloud://${d.chemin}`))
+          lire(await vault.lireTexte(d.chemin), `cloud://${d.chemin}`)
         } catch {
           complet = false
         }
       })
-      return { taches, complet }
+      return { taches, autres, chemins: liste.map((d) => `cloud://${d.chemin}`), complet }
     } catch (err) {
       await chaine.traiterErreurChaine(err)
-      return { taches: [], complet: false }
+      return RIEN
     }
   }
 
   const chemins = aplatir(await fileSystem.listDirectoryFiles(root))
-  const taches = []
+  const { taches, autres, lire } = releve()
   let complet = chemins.length > 0
   await enParallele(chemins, async (chemin) => {
     const contenu = await lireNote(chemin)
     if (typeof contenu !== 'string') { complet = false; return }
-    taches.push(...analyserNote(contenu, chemin))
+    lire(contenu, chemin)
   })
-  return { taches, complet }
+  return { taches, autres, chemins, complet }
 }
 
 // --- Relecture (une à la fois) ---
@@ -151,11 +175,11 @@ export function actualiser(root) {
     return enCours
   }
   enCours = (async () => {
-    if (etat.root !== root) publier({ root, taches: [], pret: false })
+    if (etat.root !== root) publier({ root, taches: [], autres: {}, chemins: null, pret: false })
     try {
-      const { taches, complet } = await collecterTaches(root)
+      const { taches, autres, chemins, complet } = await collecterTaches(root)
       if (etat.root !== root) return
-      publier({ taches, pret: true, complet })
+      publier({ taches, autres, chemins, pret: true, complet })
       if (complet) await (android() ? programmerAndroid(root, taches) : programmer(rappelsAProgrammer(taches, Date.now())))
     } catch (err) {
       console.warn('[Lector] Reminders not refreshed:', err?.message || err)
@@ -180,7 +204,7 @@ export function actualiserBientot(root, delai = 1500) {
 
 /** Oublie les tâches d'un vault fermé. */
 export function oublier() {
-  publier({ root: null, taches: [], pret: false, complet: true })
+  publier({ root: null, taches: [], autres: {}, chemins: null, pret: false, complet: true })
 }
 
 // --- Permissions ---
@@ -338,7 +362,17 @@ export function ecouterWidget(fn) {
   return () => { fini = true; poignee?.remove() }
 }
 
-// --- Écritures : cocher depuis Today, ajout rapide ---
+// --- Écritures : cocher depuis Tasks, ajout rapide ---
+
+// Deux écritures rapprochées dans la même note (cocher, ajouter) passent l'une
+// après l'autre : chacune relit la note que la précédente vient d'écrire.
+const ecrituresEnCours = new Map()
+function chacunSonTour(chemin, fn) {
+  const suite = (ecrituresEnCours.get(chemin) || Promise.resolve()).catch(() => {}).then(fn)
+  ecrituresEnCours.set(chemin, suite)
+  suite.catch(() => {}).finally(() => { if (ecrituresEnCours.get(chemin) === suite) ecrituresEnCours.delete(chemin) })
+  return suite
+}
 
 /** Écrit une note par le même chemin que l'éditeur ; lève si l'écriture échoue. */
 async function ecrireNote(chemin, contenu) {
@@ -352,13 +386,30 @@ async function ecrireNote(chemin, contenu) {
  * le même chemin que l'éditeur. Renvoie { contenu, fait } ou null si la ligne
  * a changé entre-temps. Lève l'erreur d'écriture (casier plein, conflit...).
  */
-export async function basculerDansNote(tache) {
-  const contenu = await lireNote(tache.chemin)
-  if (typeof contenu !== 'string') return null
-  const r = basculerTache(contenu, tache.ligne, jourLocal(Date.now()), tache.brut)
-  if (!r) return null
-  await ecrireNote(tache.chemin, r.contenu)
-  return r
+export function basculerDansNote(tache) {
+  return chacunSonTour(tache.chemin, async () => {
+    const contenu = await lireNote(tache.chemin)
+    if (typeof contenu !== 'string') return null
+    const r = basculerTache(contenu, tache.ligne, jourLocal(Date.now()), tache.brut)
+    if (!r) return null
+    await ecrireNote(tache.chemin, r.contenu)
+    return r
+  })
+}
+
+/**
+ * Une note vient d'être écrite par Lector : ses tâches sont à jour tout de
+ * suite dans la page Tasks, sans attendre la relecture du vault (qui suit,
+ * pour reprogrammer les rappels).
+ */
+export function noteEcrite(chemin, contenu) {
+  if (!etat.root || !chemin || typeof contenu !== 'string') return
+  const r = resumerNote(contenu, chemin)
+  const autres = { ...etat.autres }
+  if (r.taches.length) autres[chemin] = r.autres
+  else delete autres[chemin]
+  const chemins = etat.chemins && !etat.chemins.includes(chemin) ? [...etat.chemins, chemin] : etat.chemins
+  publier({ taches: [...etat.taches.filter((x) => x.chemin !== chemin), ...r.taches], autres, chemins })
 }
 
 /**
@@ -410,4 +461,85 @@ export async function ajouterTache(root, texte, quand = {}) {
   const r = await fileSystem.createNewFile(root, NOM_INBOX, contenu)
   if (!r?.uri) throw new Error('create failed')
   return { chemin: r.uri, contenu }
+}
+
+// --- Listes de la page Tasks ---
+
+/**
+ * Ajoute « - [ ] texte » à la fin de la note `chemin` (une liste, l'Inbox).
+ * Renvoie { chemin, contenu }. Lève si la note ne se lit pas ou ne s'écrit pas.
+ */
+export function ajouterALaNote(chemin, texte, quand = {}) {
+  const ligne = ligneTache(texte, quand)
+  if (!ligne || !chemin) return Promise.resolve(null)
+  return chacunSonTour(chemin, async () => {
+    const avant = await lireNote(chemin)
+    if (typeof avant !== 'string') throw new Error('read failed')
+    const contenu = ajouterALaListe(avant, ligne, nomDeNote(chemin))
+    await ecrireNote(chemin, contenu)
+    return { chemin, contenu }
+  })
+}
+
+/**
+ * Crée la note d'une nouvelle liste, avec son titre : dans le dossier Lists du
+ * vault de la chaîne, sinon à la racine du dossier. Une note du même nom déjà
+ * là n'est jamais écrasée : c'est elle qui devient la liste.
+ * Renvoie { chemin, contenu, creee }, ou null si le nom est vide.
+ */
+export async function creerListe(root, nom) {
+  const fichier = fichierDeListe(nom)
+  if (!fichier || !root) return null
+  const contenu = `# ${fichier.replace(/\.md$/, '')}\n\n`
+  if (root === 'cloud://') {
+    const relatif = `${DOSSIER_LISTES}/${fichier}`
+    const chemin = cheminDans(root, relatif)
+    const chaine = await import('./chaineWeb')
+    const vault = await chaine.vaultWebChaine()
+    try {
+      return { chemin, contenu: await vault.lireTexte(relatif), creee: false }
+    } catch (err) {
+      if (!((err?.status === 404 && err.code === 'DOC_UNKNOWN') || err?.status === 410)) {
+        await chaine.traiterErreurChaine(err)
+        throw err
+      }
+    }
+    await ecrireNote(chemin, contenu)
+    return { chemin, contenu, creee: true }
+  }
+  const liste = await fileSystem.listDirectoryFiles(root)
+  if (liste === null) throw new Error('offline')
+  const trouve = (liste || []).find((n) => !n.isDirectory && n.name === fichier)
+  if (trouve) {
+    const avant = await lireNote(trouve.path)
+    return { chemin: trouve.path, contenu: typeof avant === 'string' ? avant : '', creee: false }
+  }
+  const r = await fileSystem.createNewFile(root, fichier, contenu)
+  if (!r?.uri) throw new Error('create failed')
+  return { chemin: r.uri, contenu, creee: true }
+}
+
+// Une liste sans tâche ne se reconnaît pas à son contenu : celles créées sur
+// cet appareil sont retenues ici, le temps de recevoir leur première ligne.
+
+/** Chemins des listes créées ici qui attendent leur première tâche. */
+export function listesVides() {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLE_LISTES_VIDES) || '[]')
+    return Array.isArray(v) ? v.filter((c) => typeof c === 'string') : []
+  } catch { return [] }
+}
+
+function garderListesVides(liste) {
+  try { localStorage.setItem(CLE_LISTES_VIDES, JSON.stringify(liste.slice(-30))) } catch { /* stockage plein ou coupé */ }
+  return liste
+}
+
+export function retenirListeVide(chemin) {
+  return garderListesVides([...listesVides().filter((c) => c !== chemin), chemin])
+}
+
+export function oublierListesVides(chemins) {
+  const retirer = new Set(chemins)
+  return garderListesVides(listesVides().filter((c) => !retirer.has(c)))
 }

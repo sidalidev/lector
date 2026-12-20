@@ -2,6 +2,8 @@
 
 ## 2.4.1 (2026-12-19)
 
+- Tasks, as a board of cards: after your reminders (Overdue, Today, Next 7 days), the Inbox and every note made mostly of checkboxes show as a card, wherever the note lives. A card shows the first open tasks of its note, checks them right there, and its field adds a line to the note; the tasks checked today stay under the others, to uncheck. New list (on the page, or in the command palette) starts a note in the Lists folder. Touch a title to open the note.
+- Mac: a note written into your folder by another app shows up in Lector about a second later, instead of three.
 - Booklet (Tools, or the command palette with Cmd+Shift+P): the open note, or its whole folder with each note as a chapter, as a small A5 book to flip through: cover with the note's title, contents on page 2, chapters starting on the right, page numbers in the outer corners, running heads (title on the left, section on the right, none where a chapter starts), in Lector's fonts. Print booklet sends the sheets in booklet order (A4 landscape, two pages per side, backs already turned for the default two-sided setting); Save PDF keeps the same sheets as a file. Choose Staples (two marks on the fold of the outer sheet) or Sewing (three hole marks in the middle of the booklet); fold marks on every sheet.
 - Recent is back, under Tasks (and Recent notes in the command palette): the notes you opened, grouped by day with the time, newest first. The list stays on the device; Clear this list empties it, and a note that no longer exists leaves the list when you touch it.
 - With a sync chain (Mac and browser), Lector opens the note you had open last, as on the phone. With no note open, the empty screen now says to open a note instead of "Choose your source".
