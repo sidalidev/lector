@@ -13,7 +13,7 @@
 // Chaque doigt posé prend la couleur de la note qu'il fait sonner (notes.js) :
 // on apprend la position et la note en même temps.
 
-import { INSTRUMENTS, PAR_NOMBRE_DE_CORDES, classeNote, instrumentNomme, racineAccord } from './notes.js'
+import { INSTRUMENTS, NOMS_FR, PAR_NOMBRE_DE_CORDES, classeNote, hauteurDuJeton, instrumentNomme, racineAccord } from './notes.js'
 
 const langueNette = (langue) => String(langue || '').trim().toLowerCase()
 export const estBlocAccords = (langue) => ['chords', 'accords'].includes(langueNette(langue)) || !!instrumentNomme(langue)
@@ -48,7 +48,7 @@ export function lireAccord(ligne) {
 }
 
 /** Le SVG d'un accord. */
-export function accordSvg({ nom, frettes, doigts }, instrument = null) {
+export function accordSvg({ nom, frettes, doigts }, instrument = null, francais = false) {
   const n = frettes.length
   const appuis = frettes.filter((f) => f > 0)
   const haut = appuis.length ? Math.max(...appuis) : 0
@@ -114,8 +114,9 @@ export function accordSvg({ nom, frettes, doigts }, instrument = null) {
     if (d) e.push(`<text class="lx-doigt${couleur(c, f)}" x="${x(c)}" y="${yMilieu(f) + 0.4}" text-anchor="middle" dominant-baseline="central">${d}</text>`)
   })
 
-  // Nom des cordes, sous la grille, chacune à la couleur de sa note à vide
-  if (accordage) accordage.noms.forEach((s, c) => e.push(`<text class="lx-nom-corde ${classeNote(accordage.cordes[c])}" x="${x(c)}" y="${hauteur - 4}" text-anchor="middle">${s}</text>`))
+  // Nom des cordes, sous la grille, chacune à la couleur de sa note à vide ;
+  // en français (La Ré Sol…) quand les accords du bloc sont nommés en français.
+  if (accordage) accordage.noms.forEach((s, c) => e.push(`<text class="lx-nom-corde${francais ? ' lx-fr' : ''} ${classeNote(accordage.cordes[c])}" x="${x(c)}" y="${hauteur - 4}" text-anchor="middle">${francais ? NOMS_FR[accordage.cordes[c]] : s}</text>`))
 
   // Le nom de l'accord à la couleur de sa note : La m (Am) en indigo, comme La (A).
   const racine = racineAccord(nom)
@@ -130,5 +131,7 @@ export function accordsHtml(texte, langue = 'chords') {
   const instrument = instrumentNomme(langue)
   const accords = String(texte || '').split('\n').map(lireAccord).filter(Boolean)
   if (!accords.length) return null
-  return `<div class="lx-accords">${accords.map((a) => accordSvg(a, instrument)).join('')}</div>`
+  // « La m », « Sol 7 » : des noms français, les cordes aussi (La Ré Sol Do Mi La).
+  const francais = accords.some((a) => hauteurDuJeton(a.nom) !== null)
+  return `<div class="lx-accords">${accords.map((a) => accordSvg(a, instrument, francais)).join('')}</div>`
 }

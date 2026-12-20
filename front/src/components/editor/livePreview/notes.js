@@ -34,7 +34,8 @@ export function instrumentNomme(nom) {
 // même, « La m (Am) », « Sol 7 (G7) », « Do majeur (C) » : chacun prend la
 // couleur de sa note, partout où il est écrit. Le nom français seul est un mot
 // courant (la, si, sol) : sans la lettre entre parenthèses, qui doit dire la même
-// note, rien n'est coloré.
+// note, rien n'est coloré. Pour le nom seul, on l'écrit entre accents graves,
+// avec sa majuscule : `Do`, `Fa♯`, `La m`, `Sol 7`.
 const FR = { do: 0, re: 2, 'ré': 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11 }
 const LETTRES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 const ALT = { '♯': 1, '#': 1, '♭': -1, b: -1, 'dièse': 1, 'bémol': -1 }
@@ -46,6 +47,8 @@ const MOTIF_NOM = new RegExp(`${NOM}(?:\\s?(♯|#|♭|dièse|bémol|b))?(?:\\s?(
 const NOM_SEUL = new RegExp(`^${NOM}(♯|#|♭|b)?$`, 'u')
 const ACCORD_FR = new RegExp(`^${NOM}(♯|#|♭|b)?\\s?(?:${QUALITES})?$`, 'u')
 const LETTRE = /^([A-G])(♯|#|♭|b)?/u
+const JETON = new RegExp(`^(Do|Ré|Re|Mi|Fa|Sol|La|Si)(♯|#|♭|b)?(?:\\s?(?:${QUALITES}))?$`, 'u')
+const MOTIF_JETON = /`([^`\n]+)`/gu
 
 const mod12 = (h) => ((h % 12) + 12) % 12
 const altDe = (a) => (a ? ALT[a.toLowerCase()] ?? 0 : 0)
@@ -69,14 +72,31 @@ export function notesNommees(texte) {
   return res
 }
 
-/** Le texte en morceaux : [{ texte, hauteur }], hauteur null hors des notes nommées. */
+/** Une note écrite seule entre accents graves, « Do », « Fa♯ », « La m » → 0-11, sinon null. */
+export function hauteurDuJeton(texte) {
+  const m = JETON.exec(String(texte || '').trim())
+  return m ? fr(m[1], m[2]) : null
+}
+
+/**
+ * Le texte en morceaux : [{ texte, hauteur }], hauteur null hors des notes
+ * nommées. Une note entre accents graves (`Do`) perd ses accents.
+ */
 export function decouperNoms(texte) {
   const s = String(texte || '')
+  const trouvees = notesNommees(s).map((n) => ({ ...n, texte: s.slice(n.debut, n.fin) }))
+  MOTIF_JETON.lastIndex = 0
+  for (let m = MOTIF_JETON.exec(s); m; m = MOTIF_JETON.exec(s)) {
+    const hauteur = hauteurDuJeton(m[1])
+    if (hauteur !== null) trouvees.push({ debut: m.index, fin: m.index + m[0].length, hauteur, texte: m[1] })
+  }
+  trouvees.sort((a, b) => a.debut - b.debut)
   const morceaux = []
   let i = 0
-  for (const { debut, fin, hauteur } of notesNommees(s)) {
+  for (const { debut, fin, hauteur, texte: nom } of trouvees) {
+    if (debut < i) continue
     if (debut > i) morceaux.push({ texte: s.slice(i, debut), hauteur: null })
-    morceaux.push({ texte: s.slice(debut, fin), hauteur })
+    morceaux.push({ texte: nom, hauteur })
     i = fin
   }
   if (i < s.length || !morceaux.length) morceaux.push({ texte: s.slice(i), hauteur: null })
@@ -107,6 +127,16 @@ export function racineAccord(nom) {
 
 /** Colore les notes nommées dans les textes d'un bloc HTML, hors code et dessins. */
 export function colorerNomsDansDom(racine) {
+  // `Do` : un code en ligne qui n'est qu'une note devient cette note, en couleur.
+  for (const code of racine.querySelectorAll('code')) {
+    if (code.closest('pre')) continue
+    const hauteur = hauteurDuJeton(code.textContent)
+    if (hauteur === null) continue
+    const s = document.createElement('span')
+    s.className = `lx-nommee lx-jeton ${classeNote(hauteur)}`
+    s.textContent = code.textContent.trim()
+    code.replaceWith(s)
+  }
   const textes = []
   const marcheur = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT)
   for (let n = marcheur.nextNode(); n; n = marcheur.nextNode()) {

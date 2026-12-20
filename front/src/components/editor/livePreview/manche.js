@@ -1,7 +1,8 @@
 // Le manche dessiné : un bloc ```fretboard-guitalele (ou -ukulele, -guitar)
 // montre chaque case avec sa note, ses deux noms (Do C) et sa couleur ; sur un
 // dessin, la lettre sans parenthèses (« Do (C) » reste l'écriture du texte).
-// Contenu facultatif : les cases à montrer, « 0-12 » par défaut.
+// Contenu facultatif : les cases à montrer, « 0-12 » par défaut, et un seul nom
+// par note pour un dessin plus léger : « do » (Do Ré Mi) ou « abc » (C D E).
 // Peu d'encre : des traits fins et du texte en couleur, aucun aplat.
 
 import { INSTRUMENTS, NOMS_EN, NOMS_FR, classeNote, estNaturelle, instrumentNomme } from './notes.js'
@@ -27,6 +28,11 @@ export function mancheHtml(texte, langue) {
     de = Math.min(Number(plage[1]), 24)
     a = Math.min(Math.max(Number(plage[2]), de), de + 15, 24)
   }
+  // Un seul nom par note : « do » pour Do Ré Mi, « abc » pour C D E ; sinon les deux.
+  const mode = /\b(do|solf[eè]ge)\b/i.test(String(texte || '')) ? 'fr' : /\b(abc|letters)\b/i.test(String(texte || '')) ? 'en' : 'deux'
+  const noms2 = (fr, en) => (mode === 'fr' ? `<tspan class="lx-m-fr">${fr}</tspan>`
+    : mode === 'en' ? `<tspan class="lx-m-fr">${en}</tspan>`
+    : `<tspan class="lx-m-fr">${fr}</tspan><tspan class="lx-m-en" dx="3">${en}</tspan>`)
   const n = cordes.length
   const cw = n > 4 ? 62 : 84, rh = 23, gauche = 34, haut = 20
   const largeur = gauche + n * cw + 6
@@ -44,7 +50,7 @@ export function mancheHtml(texte, langue) {
   if (de === 0) e.push(`<line class="lx-m-sillet" x1="${x(0) - cw / 2 + 6}" y1="${yLigne(1)}" x2="${x(n - 1) + cw / 2 - 6}" y2="${yLigne(1)}"/>`)
 
   // Noms des cordes, en haut, à la couleur de la note à vide : La A
-  noms.forEach((s, c) => e.push(`<text class="lx-m-entete ${classeNote(cordes[c])}" x="${x(c)}" y="${haut - 8}" text-anchor="middle"><tspan class="lx-m-fr">${NOMS_FR[cordes[c]]}</tspan><tspan class="lx-m-en" dx="3">${s}</tspan></text>`))
+  noms.forEach((s, c) => e.push(`<text class="lx-m-entete ${classeNote(cordes[c])}" x="${x(c)}" y="${haut - 8}" text-anchor="middle">${noms2(NOMS_FR[cordes[c]], s)}</text>`))
 
   for (let k = de; k <= a; k++) {
     const yc = yLigne(k) + rh / 2
@@ -57,7 +63,7 @@ export function mancheHtml(texte, langue) {
       const h = cordes[c] + k
       const nat = estNaturelle(h)
       const fr = nat ? NOMS_FR[h % 12] : NOMS_FR[h % 12].toLowerCase()
-      e.push(`<text class="lx-m-note ${nat ? 'naturelle' : 'alteree'} ${classeNote(h)}" x="${x(c)}" y="${yc}" text-anchor="middle" dominant-baseline="central"><tspan class="lx-m-fr">${fr}</tspan><tspan class="lx-m-en" dx="3">${NOMS_EN[h % 12]}</tspan></text>`)
+      e.push(`<text class="lx-m-note ${nat ? 'naturelle' : 'alteree'} ${classeNote(h)}" x="${x(c)}" y="${yc}" text-anchor="middle" dominant-baseline="central">${noms2(fr, NOMS_EN[h % 12])}</text>`)
     }
   }
   return `<div class="lx-manche"><svg viewBox="0 0 ${largeur} ${hauteur}" width="${largeur}" height="${hauteur}" role="img" aria-label="Fretboard ${de}-${a}">${e.join('')}</svg></div>`

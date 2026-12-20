@@ -39,6 +39,8 @@
 :is(h1, h2, h3, h4, h5, h6, strong, b, th, .cm-lp-titre, .cm-lp-gras) .lx-nommee { font-weight: inherit; }
 .lx-accord figcaption.lx-nommee { color: var(--note-texte, var(--note)); }
 .lx-accord .lx-nom-corde[class*=" lx-n"] { fill: var(--note-texte, var(--note)); opacity: 1; font-weight: 700; }
+/* Cordes nommées en français (La Ré Sol Do Mi La) : trois lettres, un peu plus petit. */
+.lx-accord .lx-nom-corde.lx-fr { font-size: 7px; letter-spacing: -0.25px; }
 
 /* Grilles d'accords : le point a la couleur de sa note, le doigt reste lisible dessus. */
 .lx-accord .lx-point[class*="lx-n"] { fill: var(--note); }

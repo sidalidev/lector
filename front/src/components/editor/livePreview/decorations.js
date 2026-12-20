@@ -13,7 +13,7 @@
 
 import { Decoration, WidgetType } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
-import { classeNote, notesNommees } from './notes.js'
+import { classeNote, hauteurDuJeton, notesNommees } from './notes.js'
 
 const CACHE = Decoration.mark({ class: 'cm-lp-cache' })
 const MARQUE = Decoration.mark({ class: 'cm-lp-marque' })
@@ -245,7 +245,12 @@ export function construireDecorations(state, plages, { focus = true, resoudreIma
           case 'StrikethroughMark':
             syntaxe(n.from, n.to)
             break
-          case 'InlineCode': deco.push(CODE_EN_LIGNE.range(n.from, n.to)); break
+          case 'InlineCode': {
+            // `Do`, `La m` : un code en ligne qui n'est qu'une note prend sa couleur.
+            const h = hauteurDuJeton(doc.sliceString(n.from, n.to).replace(/^`+|`+$/g, ''))
+            deco.push((h === null ? CODE_EN_LIGNE : NOMMEES[h]).range(n.from, n.to))
+            break
+          }
           case 'CodeMark':
             // Clôtures d'un bloc de code : toujours visibles, atténuées.
             if (n.node.parent?.name === 'InlineCode') syntaxe(n.from, n.to)

@@ -31,6 +31,14 @@ const RELIURE_KEY = 'lector-livret-reliure'
 // Les emojis sortent en gris à l'impression : retirés des titres courants, du sommaire et de la couverture.
 const sansEmoji = (txt) => String(txt).replace(/[\p{Extended_Pictographic}️‍]/gu, '').replace(/\s+/g, ' ').trim()
 
+// Le texte d'un titre ; une note écrite seule (`Do`) y garde ses accents graves,
+// pour retrouver sa couleur au sommaire et dans les titres courants.
+const titreDe = (h) => {
+  const copie = h.cloneNode(true)
+  for (const j of copie.querySelectorAll('.lx-jeton')) j.textContent = `\`${j.textContent}\``
+  return sansEmoji(copie.textContent)
+}
+
 // Un titre avec ses notes nommées en couleur, comme dans le texte.
 const avecNotes = (txt) => decouperNoms(txt).map((p, i) => (p.hauteur === null ? p.texte
   : <span key={i} className={`lx-nommee ${classeNote(p.hauteur)}`}>{p.texte}</span>))
@@ -86,9 +94,9 @@ function paginer(texte) {
     const h1 = [...m.querySelectorAll('h1')]
     // Un seul titre 1 : c'est le titre de la note, les sections (titres 2) font office de chapitres.
     const [haut, bas] = h1.length > 1 ? ['H1', 'H2'] : ['H2', 'H3']
-    const sections = [...m.querySelectorAll(haut)].map((h) => ({ page: page(h), titre: sansEmoji(h.textContent) }))
+    const sections = [...m.querySelectorAll(haut)].map((h) => ({ page: page(h), titre: titreDe(h) }))
     let entrees = [...m.querySelectorAll(`${haut}, ${bas}`)]
-      .map((h) => ({ niveau: h.tagName === haut ? 1 : 2, titre: sansEmoji(h.textContent), page: page(h) + 3 }))
+      .map((h) => ({ niveau: h.tagName === haut ? 1 : 2, titre: titreDe(h), page: page(h) + 3 }))
       .filter((e) => e.titre)
     if (entrees.length > MAX_SOMMAIRE) entrees = entrees.filter((e) => e.niveau === 1)
     return {
@@ -97,7 +105,7 @@ function paginer(texte) {
       nb,
       sections,
       debuts: h1.map((h) => page(h)),
-      titre: sansEmoji(h1[0]?.textContent || ''),
+      titre: h1[0] ? titreDe(h1[0]) : '',
       entrees: entrees.slice(0, MAX_SOMMAIRE),
     }
   } finally {
@@ -301,7 +309,7 @@ function Livre({ mise, reliure, onClose }) {
       const bureau = window.lectorDesktop
       const viaBureau = genre === 'pdf' ? bureau?.pdfLivret : bureau?.imprimerLivret
       if (viaBureau) {
-        try { await viaBureau(nom) } finally { fin() }
+        try { await viaBureau(nom.replace(/`/g, '')) } finally { fin() }
         return
       }
       window.addEventListener('afterprint', fin)

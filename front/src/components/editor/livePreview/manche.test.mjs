@@ -30,3 +30,10 @@ test("plage de cases", () => {
   assert.equal((html.match(/class="lx-m-numero"/g) || []).length, 3);
   assert.doesNotMatch(html, /lx-m-sillet/);
 });
+
+test("un seul nom par note : « do » pour Do Ré Mi, « abc » pour C D E", () => {
+  const noms = (html) => [...html.matchAll(/class="lx-m-note [a-z]+ lx-n\d+"[^>]*>(.*?)<\/text>/g)].map((m) => m[1].replace(/<[^>]+>/g, "|").replace(/^\||\|$/g, ""));
+  assert.deepEqual(noms(mancheHtml("0-0 do", "fretboard-guitalele")), ["La", "Ré", "Sol", "Do", "Mi", "La"]);
+  assert.deepEqual(noms(mancheHtml("0-0 abc", "fretboard-guitalele")), ["A", "D", "G", "C", "E", "A"]);
+  assert.deepEqual(noms(mancheHtml("0-0", "fretboard-guitalele"))[0], "La||A");
+});
