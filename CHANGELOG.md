@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.4.1 (2026-12-19)
+## 2.4.1 (2026-12-20)
 
 - Tasks, as a board of cards: after your reminders (Overdue, Today, Next 7 days), the Inbox and every note made mostly of checkboxes show as a card, wherever the note lives. A card shows the first open tasks of its note, checks them right there, and its field adds a line to the note; the tasks checked today stay under the others, to uncheck. New list (on the page, or in the command palette) starts a note in the Lists folder. Touch a title to open the note.
 - Mac: a note written into your folder by another app shows up in Lector about a second later, instead of three.
