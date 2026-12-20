@@ -12,11 +12,17 @@ test("blocs reconnus", () => {
 
 test("guitalélé, case 3 : Do (C) sur la corde 6, Sol (G) sur la corde 2", () => {
   const html = mancheHtml("0-12", "fretboard-guitalele");
-  const notes = [...html.matchAll(/class="lx-m-note [a-z]+ (lx-n\d+)"[^>]*><tspan class="lx-m-fr">([^<]+)<\/tspan><tspan class="lx-m-en" dx="3">([^<]+)</g)]
+  const notes = [...html.matchAll(/class="lx-m-note [a-z]+ (lx-n\d+)"[^>]*><tspan class="lx-m-fr">([^<]+)<\/tspan><tspan class="lx-m-en" dx="2.5">\(([^<)]+)\)</g)]
     .map((m) => `${m[2]}/${m[3]}/${m[1]}`);
   assert.equal(notes.length, 13 * 6);
   assert.deepEqual(notes.slice(0, 6), ["La/A/lx-n9", "Ré/D/lx-n2", "Sol/G/lx-n7", "Do/C/lx-n0", "Mi/E/lx-n4", "La/A/lx-n9"]);
   assert.deepEqual(notes.slice(18, 24), ["Do/C/lx-n0", "Fa/F/lx-n5", "la♯/A♯/lx-n10", "ré♯/D♯/lx-n3", "Sol/G/lx-n7", "Do/C/lx-n0"]);
+});
+
+test("en tête, chaque corde avec ses deux noms : La (A), Ré (D)…", () => {
+  const html = mancheHtml("0-12", "fretboard-guitalele");
+  const tetes = [...html.matchAll(/class="lx-m-entete (lx-n\d+)"[^>]*>([^<]+)</g)].map((m) => `${m[2]}/${m[1]}`);
+  assert.deepEqual(tetes, ["La (A)/lx-n9", "Ré (D)/lx-n2", "Sol (G)/lx-n7", "Do (C)/lx-n0", "Mi (E)/lx-n4", "La (A)/lx-n9"]);
 });
 
 test("plage de cases", () => {

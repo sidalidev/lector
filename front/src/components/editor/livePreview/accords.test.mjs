@@ -45,7 +45,7 @@ test("le nom est échappé", () => {
 });
 
 test("le nom du bloc dit l'instrument : noms des cordes", () => {
-  const cordes = (html) => [...html.matchAll(/class="lx-nom-corde"[^>]*>([A-G])</g)].map((m) => m[1]).join("");
+  const cordes = (html) => [...html.matchAll(/class="lx-nom-corde[^"]*"[^>]*>([A-G])</g)].map((m) => m[1]).join("");
   assert.equal(cordes(accordsHtml("Am 022000", "guitalele")), "ADGCEA");
   assert.equal(cordes(accordsHtml("Em 022000", "guitar")), "EADGBE");
   assert.equal(cordes(accordsHtml("Em 022000", "chords")), "EADGBE");

@@ -16,3 +16,11 @@ test("le reste reste du code", () => {
     assert.ok(!estBlocPartition(l), l);
   }
 });
+
+test("des paroles qui ne nomment que des notes, « do(C) », s'écrivent en petit", async () => {
+  const { parolesDeNotes } = await import("./partition.js");
+  assert.ok(parolesDeNotes("X:1\nK:C\nC D | E F |]\nw: do(C) ré(D) | mi(E) fa(F)\n"));
+  assert.ok(parolesDeNotes("X:1\nK:Am\n^G E |]\nw: sol♯(G♯) mi(E)\n"));
+  assert.ok(!parolesDeNotes("X:1\nK:C\nA4 |]\nw: ronde\n"));
+  assert.ok(!parolesDeNotes("X:1\nK:C\nC D |]\n"));
+});

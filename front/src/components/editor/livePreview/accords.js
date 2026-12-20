@@ -13,7 +13,7 @@
 // Chaque doigt posé prend la couleur de la note qu'il fait sonner (notes.js) :
 // on apprend la position et la note en même temps.
 
-import { INSTRUMENTS, PAR_NOMBRE_DE_CORDES, classeNote, instrumentNomme } from './notes.js'
+import { INSTRUMENTS, PAR_NOMBRE_DE_CORDES, classeNote, instrumentNomme, racineAccord } from './notes.js'
 
 const langueNette = (langue) => String(langue || '').trim().toLowerCase()
 export const estBlocAccords = (langue) => ['chords', 'accords'].includes(langueNette(langue)) || !!instrumentNomme(langue)
@@ -114,11 +114,14 @@ export function accordSvg({ nom, frettes, doigts }, instrument = null) {
     if (d) e.push(`<text class="lx-doigt${couleur(c, f)}" x="${x(c)}" y="${yMilieu(f) + 0.4}" text-anchor="middle" dominant-baseline="central">${d}</text>`)
   })
 
-  // Nom des cordes, sous la grille
-  if (accordage) accordage.noms.forEach((s, c) => e.push(`<text class="lx-nom-corde" x="${x(c)}" y="${hauteur - 4}" text-anchor="middle">${s}</text>`))
+  // Nom des cordes, sous la grille, chacune à la couleur de sa note à vide
+  if (accordage) accordage.noms.forEach((s, c) => e.push(`<text class="lx-nom-corde ${classeNote(accordage.cordes[c])}" x="${x(c)}" y="${hauteur - 4}" text-anchor="middle">${s}</text>`))
 
+  // Le nom de l'accord à la couleur de sa note : La m (Am) en indigo, comme La (A).
+  const racine = racineAccord(nom)
+  const titre = racine === null ? '<figcaption>' : `<figcaption class="lx-nommee ${classeNote(racine)}">`
   const valeurs = frettes.map((f) => (f === null ? 'x' : f)).join(frettes.some((f) => f > 9) ? ',' : '')
-  return `<figure class="lx-accord"><figcaption>${echapper(nom)}</figcaption>`
+  return `<figure class="lx-accord">${titre}${echapper(nom)}</figcaption>`
     + `<svg viewBox="0 0 ${largeur} ${hauteur}" width="${largeur}" height="${hauteur}" role="img" aria-label="${echapper(`${nom}: ${valeurs}`)}">${e.join('')}</svg></figure>`
 }
 

@@ -13,6 +13,7 @@
 
 import { Decoration, WidgetType } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
+import { classeNote, notesNommees } from './notes.js'
 
 const CACHE = Decoration.mark({ class: 'cm-lp-cache' })
 const MARQUE = Decoration.mark({ class: 'cm-lp-marque' })
@@ -22,6 +23,13 @@ const BARRE = Decoration.mark({ class: 'cm-lp-barre' })
 const CODE_EN_LIGNE = Decoration.mark({ class: 'cm-lp-code-en-ligne' })
 const PUCE = Decoration.mark({ class: 'cm-lp-puce' })
 const FAIT = Decoration.mark({ class: 'cm-lp-fait' })
+// Une note nommée, « Do (C) », « La m (Am) » : la couleur de sa note (notes.js).
+const NOMMEES = Array.from({ length: 12 }, (_, h) => Decoration.mark({ class: `lx-nommee ${classeNote(h)}` }))
+const SANS_COULEUR = new Set(['InlineCode', 'FencedCode', 'CodeBlock', 'CodeText', 'HTMLBlock', 'HTMLTag', 'CommentBlock', 'Comment', 'URL'])
+const dansDuCode = (arbre, pos) => {
+  for (let n = arbre.resolveInner(pos, 1); n; n = n.parent) if (SANS_COULEUR.has(n.name)) return true
+  return false
+}
 
 const ligne = (classe) => Decoration.line({ class: classe })
 // role="heading" : les lecteurs d'écran (et le sommaire du navigateur) y voient des titres.
@@ -315,6 +323,21 @@ export function construireDecorations(state, plages, { focus = true, resoudreIma
         }
       },
     })
+  }
+
+  // Les notes nommées des lignes visibles, hors du code.
+  const lignesVues = new Set()
+  for (const plage of plages) {
+    for (let pos = plage.from; pos <= plage.to;) {
+      const l = doc.lineAt(pos)
+      if (!lignesVues.has(l.number)) {
+        lignesVues.add(l.number)
+        for (const { debut, fin, hauteur } of notesNommees(l.text)) {
+          if (!dansDuCode(arbre, l.from + debut)) deco.push(NOMMEES[hauteur].range(l.from + debut, l.from + fin))
+        }
+      }
+      pos = l.to + 1
+    }
   }
   return Decoration.set(deco, true)
 }

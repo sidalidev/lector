@@ -4,7 +4,7 @@
 const fs = require('fs')
 const path = require('path')
 
-const LECTOR_FORMATS_VERSION = '2.3.0'
+const LECTOR_FORMATS_VERSION = '2.3.1'
 const FILE_NAME = 'LECTOR-FORMATS.md'
 
 const TEMPLATE = `---
@@ -37,6 +37,7 @@ on the line you are writing.
 - Sheet music: \`\`\`abc blocks (ABC notation) drawn as a staff; \`\`\`abc-guitalele, \`\`\`abc-guitar or \`\`\`abc-ukulele add the tablature under it
 - Fretboard: \`\`\`fretboard-guitalele (or -ukulele, -guitar) draws the neck with every note and its color; write a range such as \`0-12\` inside
 - Chord diagrams: a \`\`\`chords block, one chord per line: name, frets, then fingers if you like (\`G xx0232 000132\`), \`x\` for a muted string. Name the block \`ukulele\`, \`guitalele\` or \`guitar\` to see the string names
+- Note names: write a note with its letter, \`Do (C)\`, \`fa♯ (F♯)\`, or a chord the same way, \`La m (Am)\`, and it takes the note's color everywhere (C red, D orange, E yellow, F green, G blue, A indigo, B violet)
 - Links and bare URLs: a click opens them; \`[text](./other-doc.md)\` opens the note in Lector
 - Images \`![alt](path/to/image.png)\`: relative paths from the note, and \`https:\` URLs
 

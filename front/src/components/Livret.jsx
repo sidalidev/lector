@@ -9,6 +9,7 @@ import { dossierDeLaNote, texteDuDossier } from '../services/livretDossier'
 import { accordsHtml, estBlocAccords } from './editor/livePreview/accords'
 import { chargerPartitions, estBlocPartition, partitionHtml } from './editor/livePreview/partition'
 import { estBlocManche, mancheHtml } from './editor/livePreview/manche'
+import { classeNote, colorerNomsDansDom, decouperNoms } from './editor/livePreview/notes'
 import './editor/livePreview/notes.css'
 import './Livret.css'
 
@@ -29,6 +30,10 @@ const RELIURE_KEY = 'lector-livret-reliure'
 
 // Les emojis sortent en gris à l'impression : retirés des titres courants, du sommaire et de la couverture.
 const sansEmoji = (txt) => String(txt).replace(/[\p{Extended_Pictographic}️‍]/gu, '').replace(/\s+/g, ' ').trim()
+
+// Un titre avec ses notes nommées en couleur, comme dans le texte.
+const avecNotes = (txt) => decouperNoms(txt).map((p, i) => (p.hauteur === null ? p.texte
+  : <span key={i} className={`lx-nommee ${classeNote(p.hauteur)}`}>{p.texte}</span>))
 
 // Découpe le texte en pages. Ajoute une page blanche avant chaque chapitre qui
 // tomberait à gauche, et relève chapitres, sections et sommaire avec leur page.
@@ -61,6 +66,8 @@ function paginer(texte) {
     const v = n.nodeValue.replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0')
     if (v !== n.nodeValue) n.nodeValue = v
   }
+  // Chaque note nommée, « Do (C) », « La m (Am) », à la couleur de sa note.
+  colorerNomsDansDom(m)
   // Plusieurs titres 1 : des chapitres, numérotés au-dessus de leur titre.
   const chapitres = m.querySelectorAll('h1').length > 1
   if (chapitres) m.classList.add('lv-chapitres')
@@ -124,7 +131,7 @@ function Page({ numero, page, html, nom }) {
   const droite = numero % 2 === 1
   const marges = { paddingTop: M_HAUT, paddingBottom: M_BAS, paddingLeft: droite ? M_INT : M_EXT, paddingRight: droite ? M_EXT : M_INT }
   if (page.type === 'couverture') {
-    return <div className="lv-page lv-couv"><h1>{nom}</h1><div className="lv-filet" /></div>
+    return <div className="lv-page lv-couv"><h1>{avecNotes(nom)}</h1><div className="lv-filet" /></div>
   }
   if (page.type === 'vide') return <div className="lv-page" />
   if (page.type === 'sommaire') {
@@ -135,7 +142,7 @@ function Page({ numero, page, html, nom }) {
           <ol>
             {page.entrees.map((e, i) => (
               <li key={i} className={`n${e.niveau}`}>
-                <span className="lv-som-titre">{e.titre}</span>
+                <span className="lv-som-titre">{avecNotes(e.titre)}</span>
                 <span className="lv-som-points" />
                 <span className="lv-som-page">{e.page}</span>
               </li>
@@ -147,7 +154,7 @@ function Page({ numero, page, html, nom }) {
   }
   return (
     <div className="lv-page" style={marges}>
-      {!page.debut && <div className={`lv-titre-courant ${droite ? 'droite' : 'gauche'}`}>{droite ? page.chapitre : nom}</div>}
+      {!page.debut && <div className={`lv-titre-courant ${droite ? 'droite' : 'gauche'}`}>{avecNotes(droite ? page.chapitre : nom)}</div>}
       <div className="lv-fenetre" style={{ width: FLUX_W, height: FLUX_H }}>
         <div className={`lv-flux ${page.chapitres ? 'lv-chapitres' : ''}`} style={{ width: FLUX_W, height: FLUX_H, transform: `translateX(${-page.k * FLUX_W}px)` }}
           dangerouslySetInnerHTML={{ __html: html }} />

@@ -13,6 +13,7 @@ import { rendre, rendu } from './diagramme.js'
 import { accordsHtml, estBlocAccords } from './accords.js'
 import { estBlocPartition, partitionHtml, rendrePartition } from './partition.js'
 import { estBlocManche, mancheHtml } from './manche.js'
+import { colorerNomsDansDom } from './notes.js'
 
 // --- Focus de l'éditeur, connu de l'état (sans focus : tout est rendu) ---
 const effetFocus = StateEffect.define()
@@ -112,6 +113,7 @@ class TableauWidget extends WidgetType {
     const el = document.createElement('div')
     el.className = 'cm-lp-bloc cm-lp-tableau'
     el.innerHTML = tableauHtml(this.texte)
+    colorerNomsDansDom(el)
     return el
   }
   ignoreEvent() { return false }

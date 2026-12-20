@@ -1,18 +1,20 @@
 /* La couleur de chaque note (notes.js), pour les grilles d'accords, les partitions
    et le manche. Teintes assez soutenues pour se lire sur papier blanc ; --sur-note
-   est la couleur du chiffre posé sur un point de cette couleur. */
-.lx-n0 { --note: #D62839; --sur-note: #FFFFFF; }   /* Do (C), rouge */
-.lx-n1 { --note: #E2532F; --sur-note: #FFFFFF; }   /* Do♯ */
-.lx-n2 { --note: #EC8410; --sur-note: #1D1A16; }   /* Ré (D), orange */
-.lx-n3 { --note: #E0A00C; --sur-note: #1D1A16; }   /* Ré♯ */
-.lx-n4 { --note: #C29600; --sur-note: #1D1A16; }   /* Mi (E), jaune */
-.lx-n5 { --note: #2F9E4F; --sur-note: #FFFFFF; }   /* Fa (F), vert */
-.lx-n6 { --note: #179487; --sur-note: #FFFFFF; }   /* Fa♯ */
-.lx-n7 { --note: #2475D6; --sur-note: #FFFFFF; }   /* Sol (G), bleu */
-.lx-n8 { --note: #3A55CF; --sur-note: #FFFFFF; }   /* Sol♯ */
-.lx-n9 { --note: #4B3AC0; --sur-note: #FFFFFF; }   /* La (A), indigo */
-.lx-n10 { --note: #7A38BF; --sur-note: #FFFFFF; }  /* La♯ */
-.lx-n11 { --note: #A1369F; --sur-note: #FFFFFF; }  /* Si (B), violet */
+   est la couleur du chiffre posé sur un point de cette couleur, --note-texte la
+   teinte d'un nom écrit (les claires un peu plus foncées, pour se lire sur le
+   blanc). Les trois sur chaque classe : une note dans une autre n'hérite rien. */
+.lx-n0 { --note: #D62839; --note-texte: #D62839; --sur-note: #FFFFFF; }   /* Do (C), rouge */
+.lx-n1 { --note: #E2532F; --note-texte: #C9411E; --sur-note: #FFFFFF; }   /* Do♯ */
+.lx-n2 { --note: #EC8410; --note-texte: #C46A00; --sur-note: #1D1A16; }   /* Ré (D), orange */
+.lx-n3 { --note: #E0A00C; --note-texte: #B07D00; --sur-note: #1D1A16; }   /* Ré♯ */
+.lx-n4 { --note: #C29600; --note-texte: #A27E00; --sur-note: #1D1A16; }   /* Mi (E), jaune */
+.lx-n5 { --note: #2F9E4F; --note-texte: #23893F; --sur-note: #FFFFFF; }   /* Fa (F), vert */
+.lx-n6 { --note: #179487; --note-texte: #0E7F73; --sur-note: #FFFFFF; }   /* Fa♯ */
+.lx-n7 { --note: #2475D6; --note-texte: #2475D6; --sur-note: #FFFFFF; }   /* Sol (G), bleu */
+.lx-n8 { --note: #3A55CF; --note-texte: #3A55CF; --sur-note: #FFFFFF; }   /* Sol♯ */
+.lx-n9 { --note: #4B3AC0; --note-texte: #4B3AC0; --sur-note: #FFFFFF; }   /* La (A), indigo */
+.lx-n10 { --note: #7A38BF; --note-texte: #7A38BF; --sur-note: #FFFFFF; }  /* La♯ */
+.lx-n11 { --note: #A1369F; --note-texte: #A1369F; --sur-note: #FFFFFF; }  /* Si (B), violet */
 
 /* Écran sombre : les mêmes teintes, plus claires (le livret reste sur papier blanc). */
 @media screen and (prefers-color-scheme: dark) {
@@ -28,8 +30,15 @@
   .cm-editor .lx-n9 { --note: #9486FF; }
   .cm-editor .lx-n10 { --note: #B48BFF; }
   .cm-editor .lx-n11 { --note: #E07FDB; }
-  .cm-editor [class*="lx-n"] { --sur-note: #1D1A16; }
+  .cm-editor [class*="lx-n"] { --sur-note: #1D1A16; --note-texte: var(--note); }
 }
+
+/* Une note nommée dans le texte, « Do (C) » ou « La m (Am) » : sa couleur, en
+   demi-gras (le gras d'un titre reste), jamais coupée en fin de ligne. */
+.lx-nommee { color: var(--note-texte, var(--note)); font-weight: 600; white-space: nowrap; }
+:is(h1, h2, h3, h4, h5, h6, strong, b, th, .cm-lp-titre, .cm-lp-gras) .lx-nommee { font-weight: inherit; }
+.lx-accord figcaption.lx-nommee { color: var(--note-texte, var(--note)); }
+.lx-accord .lx-nom-corde[class*=" lx-n"] { fill: var(--note-texte, var(--note)); opacity: 1; font-weight: 700; }
 
 /* Grilles d'accords : le point a la couleur de sa note, le doigt reste lisible dessus. */
 .lx-accord .lx-point[class*="lx-n"] { fill: var(--note); }
@@ -40,7 +49,17 @@
 .lx-partition .lx-note path,
 .lx-partition .lx-note text,
 .lx-partition .lx-note tspan { fill: var(--note); }
-.lx-partition .abcjs-tab-number[class*="lx-n"] { fill: var(--note); font-weight: 700; }
+/* Le chiffre de la tablature sur une pastille de sa couleur (partition.js). */
+.lx-partition .lx-pastille { fill: var(--note); stroke: none; }
+.lx-partition text.abcjs-tab-number[class*=" lx-n"] { fill: var(--sur-note); stroke: none; font-weight: 700; }
+/* Paroles : un nom de note (do, sol♯, C) prend sa couleur, un autre mot reste à
+   l'encre ; un accord au-dessus de la portée (Am, G7) prend celle de sa note. */
+.lx-partition svg .abcjs-lyric .lx-parole,
+.lx-partition svg .abcjs-lyric.lx-parole { fill: var(--note-texte, var(--note)); font-weight: 600; }
+.lx-partition svg .abcjs-lyric .lx-encre,
+.lx-partition svg .abcjs-lyric.lx-encre { fill: currentColor; }
+.lx-partition text.abcjs-chord[class*=" lx-n"],
+.lx-partition text.abcjs-chord[class*=" lx-n"] tspan { fill: var(--note-texte, var(--note)) !important; }
 
 /* Le manche : traits fins, notes en couleur, un liseré couleur du fond autour des noms. */
 .lx-manche { --fond-manche: var(--bg-primary); color: var(--text-primary); }

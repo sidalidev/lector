@@ -1,5 +1,5 @@
 // Le manche dessiné : un bloc ```fretboard-guitalele (ou -ukulele, -guitar)
-// montre chaque case avec sa note, ses deux noms (Do C) et sa couleur.
+// montre chaque case avec sa note, ses deux noms, Do (C), et sa couleur.
 // Contenu facultatif : les cases à montrer, « 0-12 » par défaut.
 // Peu d'encre : des traits fins et du texte en couleur, aucun aplat.
 
@@ -42,8 +42,8 @@ export function mancheHtml(texte, langue) {
   }
   if (de === 0) e.push(`<line class="lx-m-sillet" x1="${x(0) - cw / 2 + 6}" y1="${yLigne(1)}" x2="${x(n - 1) + cw / 2 - 6}" y2="${yLigne(1)}"/>`)
 
-  // Noms des cordes, en haut, à la couleur de la note à vide
-  noms.forEach((s, c) => e.push(`<text class="lx-m-entete ${classeNote(cordes[c])}" x="${x(c)}" y="${haut - 8}" text-anchor="middle">${s}</text>`))
+  // Noms des cordes, en haut, à la couleur de la note à vide : La (A)
+  noms.forEach((s, c) => e.push(`<text class="lx-m-entete ${classeNote(cordes[c])}" x="${x(c)}" y="${haut - 8}" text-anchor="middle">${NOMS_FR[cordes[c]]} (${s})</text>`))
 
   for (let k = de; k <= a; k++) {
     const yc = yLigne(k) + rh / 2
@@ -56,7 +56,7 @@ export function mancheHtml(texte, langue) {
       const h = cordes[c] + k
       const nat = estNaturelle(h)
       const fr = nat ? NOMS_FR[h % 12] : NOMS_FR[h % 12].toLowerCase()
-      e.push(`<text class="lx-m-note ${nat ? 'naturelle' : 'alteree'} ${classeNote(h)}" x="${x(c)}" y="${yc}" text-anchor="middle" dominant-baseline="central"><tspan class="lx-m-fr">${fr}</tspan><tspan class="lx-m-en" dx="3">${NOMS_EN[h % 12]}</tspan></text>`)
+      e.push(`<text class="lx-m-note ${nat ? 'naturelle' : 'alteree'} ${classeNote(h)}" x="${x(c)}" y="${yc}" text-anchor="middle" dominant-baseline="central"><tspan class="lx-m-fr">${fr}</tspan><tspan class="lx-m-en" dx="2.5">(${NOMS_EN[h % 12]})</tspan></text>`)
     }
   }
   return `<div class="lx-manche"><svg viewBox="0 0 ${largeur} ${hauteur}" width="${largeur}" height="${hauteur}" role="img" aria-label="Fretboard ${de}-${a}">${e.join('')}</svg></div>`
