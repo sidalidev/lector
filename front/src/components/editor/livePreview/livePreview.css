@@ -489,3 +489,37 @@
   opacity: 0.55;
   font: 500 7.5px var(--font-sans);
 }
+
+/* Partitions (```abc) : la portée à la couleur du texte, dans les polices de l'app */
+.cm-editor.cm-lp .cm-lp-partition {
+  color: var(--text-primary);
+}
+
+.lx-partition {
+  max-width: 640px;
+}
+
+.lx-partition svg text,
+.lx-partition svg tspan {
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+
+.lx-partition .abcjs-chord,
+.lx-partition .abcjs-chord tspan {
+  font-weight: 600;
+  fill: var(--accent-text);
+}
+
+.lx-partition .abcjs-lyric,
+.lx-partition .abcjs-lyric tspan {
+  fill: currentColor;
+}
+
+/* Chiffres de tablature : un liseré couleur du fond, la corde ne les barre pas */
+.lx-partition .abcjs-tab-number {
+  paint-order: stroke;
+  stroke: var(--bg-primary);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}

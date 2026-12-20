@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, FileDown, Printer, X } from 'lucide-react'
 import { t } from '../services/i18n'
 import { dossierDeLaNote, texteDuDossier } from '../services/livretDossier'
 import { accordsHtml, estBlocAccords } from './editor/livePreview/accords'
+import { chargerPartitions, estBlocPartition, partitionHtml } from './editor/livePreview/partition'
 import './Livret.css'
 
 // Livret : la note ouverte, ou tout son dossier, en petit livre A5 à feuilleter
@@ -20,6 +21,8 @@ const PAGE_W = 559, PAGE_H = 794
 const M_HAUT = 68, M_BAS = 76, M_INT = 68, M_EXT = 45
 const FLUX_W = PAGE_W - M_INT - M_EXT, FLUX_H = PAGE_H - M_HAUT - M_BAS
 const MAX_SOMMAIRE = 24
+// Largeur de mise en page des portées (abcjs), ramenée ensuite à la largeur du texte.
+const LARGEUR_PARTITION = 520
 const RELIURE_KEY = 'lector-livret-reliure'
 
 // Les emojis sortent en gris à l'impression : retirés des titres courants, du sommaire et de la couverture.
@@ -38,10 +41,13 @@ function paginer(texte) {
   m.className = 'lv-flux lv-mesure'
   m.style.cssText = `width:${FLUX_W}px;height:${FLUX_H}px`
   m.innerHTML = html
-  // Les blocs ```chords deviennent des grilles d'accords, comme dans l'éditeur.
+  // Les blocs ```chords deviennent des grilles d'accords, les blocs ```abc des
+  // partitions (abcjs déjà chargé, voir plus bas), comme dans l'éditeur.
   for (const code of m.querySelectorAll('pre > code')) {
     const langue = [...code.classList].find((c) => c.startsWith('language-'))?.slice(9)
-    const dessin = estBlocAccords(langue) && accordsHtml(code.textContent, langue)
+    const dessin = estBlocAccords(langue) ? accordsHtml(code.textContent, langue)
+      : estBlocPartition(langue) ? partitionHtml(code.textContent, langue, LARGEUR_PARTITION)?.html
+      : null
     if (dessin) code.parentElement.outerHTML = dessin
   }
   // Typographie française : « : », « ; », « ? », « ! » et les guillemets ne
@@ -207,6 +213,8 @@ export default function Livret({ texte, nom, filePath, rootDirPath, onClose }) {
         source = await texteDuDossier(dossier)
         titreImpose = dossier.nom
       }
+      // Des partitions : abcjs chargé avant la mise en pages, qui reste synchrone.
+      if (/^\s*(```|~~~)\s*abc/im.test(source)) await chargerPartitions()
       if (!annule) setMise(construirePages(source, nom, titreImpose))
     })()
     return () => { annule = true }

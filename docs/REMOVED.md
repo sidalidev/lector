@@ -8,7 +8,7 @@ Lector became a light Markdown editor and viewer. Every feature not about editin
 
 | Removed | Why |
 |---|---|
-| **Sheet music and music** (ABC notation, chord, tab, strum and fingering blocks, MIDI and Guitar Pro playback, MusicXML) | Heavy libraries (abcjs, verovio, webaudiofont) and instrument sounds fetched from `paulrosen.github.io` and `surikov.github.io`, for a use far from note taking. |
+| **Sheet music and music** (ABC notation, chord, tab, strum and fingering blocks, MIDI and Guitar Pro playback, MusicXML) | Heavy libraries (abcjs, verovio, webaudiofont) and instrument sounds fetched from `paulrosen.github.io` and `surikov.github.io`, for a use far from note taking. Sheet music (```abc, drawn by abcjs on the device, without sound) and chord boxes came back in 2.4.1, loaded only for a note that has them. |
 | **Flashcards, spaced repetition, quizzes, scores and streaks** | Study tools, not editing or viewing. Their data, kept per document in the app storage, is deleted at startup. |
 | **AI assistant** (chat, summaries, keywords, glossary, difficulty, generated mind maps, the API keys screen, the local command-line assistant on desktop) and **reading aloud** (ElevenLabs) | They sent your text to a provider and needed API keys kept on the device. Saved keys are deleted at startup (`userData/api-keys.dat` on desktop, the `lector-keys` database on web and mobile). |
 | **YouTube transcript import** (yt-dlp, desktop) | An importer, not an editor feature. A link to a YouTube, Vimeo or Rumble video still shows the video. |

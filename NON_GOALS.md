@@ -18,10 +18,9 @@ Lector stays a light Markdown editor: everything it loads at startup has to be w
 
 - **Study tools**: flashcards, spaced repetition, quizzes, scores, streaks. They belong in a dedicated app; Lector edits and shows the notes they would be made from.
 - **AI features**: chat, summaries, keywords, glossaries, generated mind maps. Use any tool you like on your `.md` files; Lector does not need to embed one.
-- **Music**: sheet music, ABC notation, chords and tabs, MIDI, Guitar Pro, MusicXML. Large libraries and sounds fetched from other sites, for a use far from note taking.
+- **Music playback**: MIDI, Guitar Pro, MusicXML, instrument sounds fetched from other sites. Lector draws sheet music (```abc, with tablature) and chord boxes on the device, silently, and loads that code only for a note that has them.
 - **Media import**: YouTube transcripts and other importers. A link to a video still shows the video; fetching content into notes is another tool's job.
-- **Reading aids and extra views**: reading ruler, auto-scroll, highlights panel, tags, mind map and note graph, text to speech, EPUB export, window opacity, subtitle files. Lector keeps one way to read a note: the rendered Markdown, with a table of contents.
-- **Diagram rendering** (Mermaid and other engines): a heavy library for a use most notes never have. A diagram block stays readable as plain code.
+- **Reading aids and extra views**: auto-scroll, highlights panel, tags, mind map and note graph, text to speech, EPUB export, window opacity, subtitle files. Lector keeps one way to read a note: the rendered Markdown, with a table of contents.
 - **Extra modes and lists around the editor**: a demo mode, focus mode, a raw source mode ("Show Markdown syntax"), favorites, a text size setting. The editor shows formatted Markdown at one size; the file tree, quick open, search and the Recent list find any note.
 - **Math rendering** (KaTeX): its library, fonts and styles weigh more than most notes need. `$...$` and `$$...$$` stay readable as plain text.
 

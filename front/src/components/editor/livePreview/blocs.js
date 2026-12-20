@@ -1,5 +1,5 @@
 // Blocs rendus dans l'éditeur mis en forme : les tableaux, les diagrammes mermaid
-// et les diagrammes d'accords (```chords).
+// les diagrammes d'accords (```chords) et les partitions (```abc).
 //
 // Un bloc s'affiche rendu tant que le curseur n'y est pas ; un clic dessus y
 // place le curseur et rend le Markdown éditable. Les décorations de bloc
@@ -11,6 +11,7 @@ import { StateEffect, StateField } from '@codemirror/state'
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { rendre, rendu } from './diagramme.js'
 import { accordsHtml, estBlocAccords } from './accords.js'
+import { estBlocPartition, partitionHtml, rendrePartition } from './partition.js'
 
 // --- Focus de l'éditeur, connu de l'état (sans focus : tout est rendu) ---
 const effetFocus = StateEffect.define()
@@ -41,7 +42,7 @@ export function trouverBlocs(state) {
       if (n.name === 'FencedCode') {
         const info = n.node.getChild('CodeInfo')
         const langue = info ? doc.sliceString(info.from, info.to).trim().toLowerCase() : ''
-        const type = langue === 'mermaid' ? 'mermaid' : estBlocAccords(langue) ? 'accords' : null
+        const type = langue === 'mermaid' ? 'mermaid' : estBlocAccords(langue) ? 'accords' : estBlocPartition(langue) ? 'partition' : null
         if (type) {
           const code = n.node.getChild('CodeText')
           const from = doc.lineAt(n.from).from
@@ -135,6 +136,41 @@ class AccordsWidget extends WidgetType {
   ignoreEvent() { return false }
 }
 
+// Partition : abcjs se charge à la première, puis les portées se dessinent
+// sur place (largeur de mise en page fixe, la portée suit la largeur de la note).
+class PartitionWidget extends WidgetType {
+  constructor(texte, langue) { super(); this.texte = texte; this.langue = langue }
+  eq(autre) { return autre.texte === this.texte && autre.langue === this.langue }
+  get estimatedHeight() { return 150 * Math.max(1, this.texte.split('\n').filter((l) => /\|/.test(l)).length) }
+  toDOM(view) {
+    const el = document.createElement('div')
+    el.className = 'cm-lp-bloc cm-lp-partition'
+    const montrer = (r) => {
+      el.replaceChildren()
+      if (r?.html) { el.innerHTML = r.html; return }
+      const pre = document.createElement('pre')
+      pre.textContent = this.texte
+      const note = document.createElement('div')
+      note.className = 'cm-lp-diagramme-note'
+      note.textContent = r?.erreur === 'hors-ligne'
+        ? 'The sheet music shows once you are back online.'
+        : `This sheet music has an error: ${r?.erreur}`
+      el.append(note, pre)
+    }
+    const deja = partitionHtml(this.texte, this.langue, LARGEUR_PARTITION)
+    if (deja) { montrer(deja); return el }
+    el.classList.add('cm-lp-diagramme-attente')
+    rendrePartition(this.texte, this.langue, LARGEUR_PARTITION).then((r) => {
+      el.classList.remove('cm-lp-diagramme-attente')
+      montrer(r)
+      view.requestMeasure()
+    })
+    return el
+  }
+  ignoreEvent() { return false }
+}
+const LARGEUR_PARTITION = 620
+
 // Diagramme : le SVG déjà rendu s'affiche tout de suite, sinon une place
 // réservée le temps que mermaid se charge (une fois) et dessine.
 class DiagrammeWidget extends WidgetType {
@@ -181,6 +217,7 @@ function decorer(state, blocs) {
     if (touche) continue
     const widget = b.type === 'mermaid' ? new DiagrammeWidget(b.texte)
       : b.type === 'accords' ? new AccordsWidget(b.texte, b.langue)
+      : b.type === 'partition' ? new PartitionWidget(b.texte, b.langue)
       : new TableauWidget(b.texte)
     deco.push(Decoration.replace({ widget, block: true }).range(b.from, b.to))
   }
