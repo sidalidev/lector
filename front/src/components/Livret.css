@@ -14,7 +14,7 @@
 .lv-couv{display:flex;align-items:center;justify-content:center;text-align:center;padding:0 60px}
 .lv-couv{flex-direction:column}
 .lv-couv h1{font:800 34px/1.12 var(--font-display);letter-spacing:-0.02em;margin:0;max-width:400px}
-.lv-couv .lv-filet{width:48px;height:2px;background:#1d1a16;margin:22px auto 0;border-radius:1px}
+.lv-couv .lv-filet{width:48px;height:2px;background:#6E2A22;margin:22px auto 0;border-radius:1px}
 .lv-fenetre{overflow:hidden;position:relative}
 .lv-titre-courant{position:absolute;top:36px;font:600 8.5px/1 var(--font-sans);letter-spacing:.12em;text-transform:uppercase;color:#8a8279;max-width:330px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lv-titre-courant.gauche{left:45px}.lv-titre-courant.droite{right:45px}
@@ -23,27 +23,44 @@
 /* La note mise en colonnes : une colonne = une page. */
 .lv-flux{column-width:446px;column-gap:0;column-fill:auto;text-align:left;overflow:visible;position:relative}
 .lv-mesure{position:fixed;left:-99999px;top:0;visibility:hidden;color:#1d1a16;font:400 13.5px/1.58 var(--font-sans)}
-.lv-flux h1{break-before:column;font:700 24px/1.15 var(--font-display);letter-spacing:-0.015em;margin:56px 0 22px}
+.lv-flux h1{break-before:column;font:700 24px/1.15 var(--font-display);letter-spacing:-0.015em;margin:56px 0 22px;color:#6E2A22}
+/* Sous le titre d'un chapitre, un filet court ; au-dessus, son numéro (01, 02…). */
+.lv-flux h1::after{content:"";display:block;width:32px;height:1.5px;background:#6E2A22;margin-top:14px;border-radius:1px}
+.lv-flux.lv-chapitres{counter-reset:chapitre}
+.lv-chapitres h1::before{counter-increment:chapitre;content:counter(chapitre,decimal-leading-zero);display:block;font:600 10px/1 var(--font-sans);letter-spacing:.2em;color:#6E2A22;margin-bottom:12px}
 .lv-flux h2{font:700 16px/1.25 var(--font-display);letter-spacing:-0.01em;margin:22px 0 8px;break-after:avoid}
-.lv-flux h3,.lv-flux h4{font:700 13.5px/1.3 var(--font-sans);margin:16px 0 6px;break-after:avoid}
+.lv-flux h3,.lv-flux h4{font:700 10.5px/1.3 var(--font-sans);letter-spacing:.09em;text-transform:uppercase;color:#6E2A22;margin:16px 0 6px;break-after:avoid}
 .lv-flux p{margin:0 0 9px;orphans:3;widows:3}
 .lv-flux strong{font-weight:700}
 .lv-flux a{color:inherit;text-decoration:underline;text-decoration-thickness:.5px;text-underline-offset:2px}
 .lv-flux ul,.lv-flux ol{margin:0 0 9px;padding-left:18px}
 .lv-flux li{margin:0 0 3px}
-.lv-flux li::marker{color:#8a8279}
+.lv-flux li::marker{color:#6E2A22}
 .lv-flux input[type=checkbox]{width:10px;height:10px;margin:0 6px 0 -16px;vertical-align:-1px;accent-color:#1d1a16}
-.lv-flux blockquote{margin:10px 0;padding:2px 0 2px 14px;border-left:2px solid #d9d3ca;color:#4a443d}
+.lv-flux blockquote{margin:10px 0;padding:2px 0 2px 14px;border-left:2px solid #c9a9a3;color:#4a443d}
 .lv-flux blockquote p:last-child{margin-bottom:0}
 .lv-flux hr{border:0;border-top:1px solid #e2ddd5;margin:16px 0}
-.lv-flux code{font:400 11.5px/1.4 var(--font-mono);background:#f3f0eb;padding:1px 4px;border-radius:4px}
-.lv-flux pre{font:400 11px/1.45 var(--font-mono);background:#f6f4f0;padding:10px 12px;border-radius:8px;white-space:pre-wrap;break-inside:avoid}
-.lv-flux pre code{background:none;padding:0}
+/* Peu d'encre : pas d'aplat sous le code, un filet fin autour des blocs. */
+.lv-flux code{font:400 11px/1.4 var(--font-mono);color:#4a443d;background:none;padding:0;border-radius:0;font-variant-ligatures:none;font-feature-settings:'liga' 0,'calt' 0}
+.lv-flux pre{font:400 11px/1.35 var(--font-mono);color:#1d1a16;background:none !important;border:.75px solid #d9d3ca;padding:9px 12px !important;border-radius:8px;white-space:pre-wrap;break-inside:avoid;margin:8px 0 12px;font-variant-ligatures:none;font-feature-settings:'liga' 0,'calt' 0}
+.lv-flux pre code{color:inherit;font:inherit}
 .lv-flux table{border-collapse:collapse;font-size:11.5px;line-height:1.4;margin:10px 0;break-inside:avoid;width:100%}
-.lv-flux th{font-weight:700;text-align:left;border-bottom:1.5px solid #1d1a16;padding:4px 8px 4px 0}
-.lv-flux td{border-bottom:1px solid #e2ddd5;padding:4px 8px 4px 0;overflow-wrap:break-word;vertical-align:top}
+.lv-flux th{font:600 9.5px/1.3 var(--font-sans);letter-spacing:.07em;text-transform:uppercase;color:#6E2A22;text-align:left;border-bottom:1px solid #6E2A22;padding:4px 6px}
+.lv-flux td{border-bottom:.75px solid #e2ddd5;padding:3.5px 6px;overflow-wrap:break-word;vertical-align:top}
+.lv-flux th:first-child,.lv-flux td:first-child{padding-left:0}
 .lv-flux img{max-width:100%;break-inside:avoid;border-radius:6px}
 .lv-vide{break-before:column;height:100%}
+/* Grilles d'accords (```chords) : quatre par ligne, traits fins, doigts en couleur. */
+.lv-flux .lx-accords{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin:8px 0 14px;break-inside:avoid}
+.lv-flux .lx-accord{margin:0;display:flex;flex-direction:column;align-items:center;color:#1d1a16;break-inside:avoid}
+.lv-flux .lx-accord figcaption{font:600 11px/1.2 var(--font-sans);margin-bottom:3px;white-space:nowrap}
+.lv-flux .lx-accord svg{width:66px;height:auto;overflow:visible}
+.lv-flux .lx-frette,.lv-flux .lx-corde{stroke:#1d1a16;stroke-width:.8;opacity:.5}
+.lv-flux .lx-sillet{stroke:#1d1a16;stroke-width:2.6;stroke-linecap:round}
+.lv-flux .lx-vide,.lv-flux .lx-muette{fill:none;stroke:#1d1a16;stroke-width:1;opacity:.8}
+.lv-flux .lx-point{fill:#6E2A22}
+.lv-flux .lx-doigt{fill:#fff;font:700 7.5px var(--font-sans)}
+.lv-flux .lx-case,.lv-flux .lx-nom-corde{fill:#6f675e;font:600 7.5px var(--font-sans)}
 .lv-barre{margin-top:18px;display:flex;gap:18px;align-items:center;color:#F7F1E8;font:14px system-ui}
 .lv-barre button{width:44px;height:44px;border-radius:50%;border:0;background:#E9A23B;color:#1D1A16;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .lv-barre button:disabled{opacity:.3;cursor:default}
@@ -68,7 +85,7 @@
 .lv-sommaire li.n2{padding-left:14px;color:#3a352f}
 .lv-som-titre{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:85%}
 .lv-som-points{flex:1;border-bottom:1px dotted #b9b2a8;transform:translateY(-3px)}
-.lv-som-page{font-variant-numeric:tabular-nums;font-weight:600}
+.lv-som-page{font-variant-numeric:tabular-nums;font-weight:600;color:#6E2A22}
 /* Repères dans le livret feuilleté : agrafes sur le pli de la couverture. */
 .lv-agrafage-3d{position:absolute;left:0;width:2px;height:45px;margin-top:-22px;background:#9a948c;z-index:2}
 .lv-agrafage-3d.haut{top:198px}.lv-agrafage-3d.bas{top:596px}

@@ -4,7 +4,7 @@
 const fs = require('fs')
 const path = require('path')
 
-const LECTOR_FORMATS_VERSION = '2.2.0'
+const LECTOR_FORMATS_VERSION = '2.3.0'
 const FILE_NAME = 'LECTOR-FORMATS.md'
 
 const TEMPLATE = `---
@@ -33,13 +33,14 @@ on the line you are writing.
 - Task lists \`- [ ]\` and \`- [x]\` with a checkbox
 - Tables (GFM), shown as a table until you click into them
 - Fenced code blocks, in a monospace font (no syntax colors)
+- Diagrams: \`\`\`mermaid blocks, drawn in the app's colors
+- Chord diagrams: a \`\`\`chords block, one chord per line: name, frets, then fingers if you like (\`G 0232 0132\`). Four strings for the ukulele, six for the guitar, \`x\` for a muted string
 - Links and bare URLs: a click opens them; \`[text](./other-doc.md)\` opens the note in Lector
 - Images \`![alt](path/to/image.png)\`: relative paths from the note, and \`https:\` URLs
 
 ## Shown as plain text
 
 - Math: \`$...$\` and \`$$...$$\` (no LaTeX / KaTeX rendering)
-- Diagrams: \`\`\`mermaid blocks show as plain code
 - Raw HTML: never rendered, scripts and styles included
 - Footnotes, wikilinks \`[[file]]\`, YAML front matter
 - Video links (YouTube, Vimeo, Rumble) stay links

@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm'
 import { ChevronLeft, ChevronRight, FileDown, Printer, X } from 'lucide-react'
 import { t } from '../services/i18n'
 import { dossierDeLaNote, texteDuDossier } from '../services/livretDossier'
+import { accordsHtml, estBlocAccords } from './editor/livePreview/accords'
 import './Livret.css'
 
 // Livret : la note ouverte, ou tout son dossier, en petit livre A5 à feuilleter
@@ -37,6 +38,23 @@ function paginer(texte) {
   m.className = 'lv-flux lv-mesure'
   m.style.cssText = `width:${FLUX_W}px;height:${FLUX_H}px`
   m.innerHTML = html
+  // Les blocs ```chords deviennent des grilles d'accords, comme dans l'éditeur.
+  for (const code of m.querySelectorAll('pre > code')) {
+    const langue = [...code.classList].find((c) => c.startsWith('language-'))?.slice(9)
+    const dessin = estBlocAccords(langue) && accordsHtml(code.textContent)
+    if (dessin) code.parentElement.outerHTML = dessin
+  }
+  // Typographie française : « : », « ; », « ? », « ! » et les guillemets ne
+  // restent jamais seuls en début de ligne (espace insécable), hors du code.
+  const marcheur = document.createTreeWalker(m, NodeFilter.SHOW_TEXT)
+  for (let n = marcheur.nextNode(); n; n = marcheur.nextNode()) {
+    if (n.parentElement?.closest('pre, code')) continue
+    const v = n.nodeValue.replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0')
+    if (v !== n.nodeValue) n.nodeValue = v
+  }
+  // Plusieurs titres 1 : des chapitres, numérotés au-dessus de leur titre.
+  const chapitres = m.querySelectorAll('h1').length > 1
+  if (chapitres) m.classList.add('lv-chapitres')
   document.body.appendChild(m)
   const page = (el) => Math.floor((el.offsetLeft + 1) / FLUX_W)
   try {
@@ -59,6 +77,7 @@ function paginer(texte) {
     if (entrees.length > MAX_SOMMAIRE) entrees = entrees.filter((e) => e.niveau === 1)
     return {
       html: m.innerHTML,
+      chapitres,
       nb,
       sections,
       debuts: h1.map((h) => page(h)),
@@ -70,13 +89,22 @@ function paginer(texte) {
   }
 }
 
+// Le titre du sommaire suit la langue du texte imprimé (l'interface reste en anglais).
+const MOTS_FR = /\b(le|la|les|des|du|une|est|et|pour|dans|que|qui|avec|sur|aux|pas|ce|cette)\b/gi
+const MOTS_EN = /\b(the|and|is|of|to|in|for|with|that|on|you|this|are|it)\b/gi
+function titreSommaire(texte) {
+  const fr = (texte.match(MOTS_FR) || []).length
+  const en = (texte.match(MOTS_EN) || []).length
+  return fr > en ? 'Sommaire' : t('booklet.contents')
+}
+
 function construirePages(texte, nom, titreImpose) {
-  const { html, nb, sections, debuts, titre, entrees } = paginer(texte)
-  const pages = [{ type: 'couverture' }, entrees.length ? { type: 'sommaire', entrees } : { type: 'vide' }]
+  const { html, chapitres, nb, sections, debuts, titre, entrees } = paginer(texte)
+  const pages = [{ type: 'couverture' }, entrees.length ? { type: 'sommaire', entrees, titre: titreSommaire(texte) } : { type: 'vide' }]
   for (let k = 0; k < nb; k++) {
     const sec = sections.filter((c) => c.page <= k).pop()
     // Pas de titre courant sur la page où commence un chapitre : son grand titre suffit.
-    pages.push({ type: 'texte', k, chapitre: sec?.titre || '', debut: debuts.includes(k) })
+    pages.push({ type: 'texte', k, chapitre: sec?.titre || '', debut: debuts.includes(k), chapitres })
   }
   while (pages.length % 4) pages.push({ type: 'vide' })
   // La couverture et le titre courant de gauche : le titre imposé (dossier), sinon le premier titre de la note.
@@ -94,7 +122,7 @@ function Page({ numero, page, html, nom }) {
     return (
       <div className="lv-page" style={marges}>
         <div className="lv-sommaire">
-          <h2>{t('booklet.contents')}</h2>
+          <h2>{page.titre}</h2>
           <ol>
             {page.entrees.map((e, i) => (
               <li key={i} className={`n${e.niveau}`}>
@@ -112,7 +140,7 @@ function Page({ numero, page, html, nom }) {
     <div className="lv-page" style={marges}>
       {!page.debut && <div className={`lv-titre-courant ${droite ? 'droite' : 'gauche'}`}>{droite ? page.chapitre : nom}</div>}
       <div className="lv-fenetre" style={{ width: FLUX_W, height: FLUX_H }}>
-        <div className="lv-flux" style={{ width: FLUX_W, height: FLUX_H, transform: `translateX(${-page.k * FLUX_W}px)` }}
+        <div className={`lv-flux ${page.chapitres ? 'lv-chapitres' : ''}`} style={{ width: FLUX_W, height: FLUX_H, transform: `translateX(${-page.k * FLUX_W}px)` }}
           dangerouslySetInnerHTML={{ __html: html }} />
       </div>
       <div className={`lv-numero ${droite ? 'droite' : 'gauche'}`}>{numero}</div>
