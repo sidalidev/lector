@@ -36,6 +36,8 @@ test("paroles d'une partition et accords", () => {
   assert.equal(hauteurDuNom("Ré"), 2);
   assert.equal(hauteurDuNom("G♯"), 8);
   assert.equal(hauteurDuNom("do(C)"), 0);
+  assert.equal(hauteurDuNom("(C)"), 0);
+  assert.equal(hauteurDuNom("(G♯)"), 8);
   assert.equal(hauteurDuNom("sol♯(G♯)"), 8);
   assert.equal(hauteurDuNom("ronde"), null);
   assert.equal(hauteurDuNom("siB"), null, "pas un si bémol : deux lignes de paroles collées");

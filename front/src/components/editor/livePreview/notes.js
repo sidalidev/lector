@@ -83,14 +83,14 @@ export function decouperNoms(texte) {
   return morceaux
 }
 
-/** Un mot qui est un nom de note, « sol♯ », « Ré », « G♯ », « do(C) » → 0-11, sinon null (paroles d'une partition). */
+/** Un mot qui est un nom de note, « sol♯ », « Ré », « G♯ », « (C) », « do(C) » → 0-11, sinon null (paroles d'une partition). */
 export function hauteurDuNom(mot) {
   const s = String(mot || '').trim()
   const dit = notesNommees(s)
   if (dit.length === 1 && dit[0].debut === 0 && dit[0].fin === s.length) return dit[0].hauteur
   const m = NOM_SEUL.exec(s)
   if (m) return fr(m[1], m[2])
-  const l = /^([A-G])(♯|#|♭|b)?$/u.exec(s)
+  const l = /^\(?([A-G])(♯|#|♭|b)?\)?$/u.exec(s)
   return l ? mod12(LETTRES[l[1]] + altDe(l[2])) : null
 }
 

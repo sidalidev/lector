@@ -21,6 +21,7 @@ test("des paroles qui ne nomment que des notes, « do(C) », s'écrivent en peti
   const { parolesDeNotes } = await import("./partition.js");
   assert.ok(parolesDeNotes("X:1\nK:C\nC D | E F |]\nw: do(C) ré(D) | mi(E) fa(F)\n"));
   assert.ok(parolesDeNotes("X:1\nK:Am\n^G E |]\nw: sol♯(G♯) mi(E)\n"));
+  assert.ok(parolesDeNotes("X:1\nK:C\nC D |]\nw: do ré\nw: (C) (D)\n"));
   assert.ok(!parolesDeNotes("X:1\nK:C\nA4 |]\nw: ronde\n"));
   assert.ok(!parolesDeNotes("X:1\nK:C\nC D |]\n"));
 });
