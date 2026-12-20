@@ -51,7 +51,7 @@
     <p class="resume" lang="en">How Lector sync works, in detail. In short: no account; twelve words generated on your device derive every key; each Markdown file and its path are encrypted on the device (AES-256-GCM) before they leave it; the server keeps only encrypted blocks and cannot read them. The full specification below is in French.</p>
 <h1 id="chaîne-de-sync-de-lector--spécification">Chaîne de sync de Lector : spécification</h1>
 <p>Lector 2.0 est gratuit et sans compte. La synchronisation entre appareils passe par une <strong>chaîne</strong> : un secret tiré sur un appareil de l&#x27;utilisateur, d&#x27;où sortent toutes les clés. Le serveur ne garde que des blocs chiffrés qu&#x27;il ne sait pas ouvrir.</p>
-<p>Statut : implémenté (serveur <code>back/</code>, clients <code>front/src/services/chaine/</code>, <code>front/desktop/</code>, écrans <code>front/src/components/ChaineSync.jsx</code>) et testé (<code>docs/CHAINE-TESTS.md</code>). Mise en production : <code>docs/BASCULE-PROD.md</code>.</p>
+<p>Statut : implémenté (serveur <code>back/</code>, clients <code>front/src/services/chaine/</code>, <code>front/desktop/</code>, écrans <code>front/src/components/ChaineSync.jsx</code>) et testé (<code>docs/CHAINE-TESTS.md</code>). En production depuis le 01/11/2026.</p>
 <h2 id="0-en-bref">0. En bref</h2>
 <ul>
 <li><strong>Pas de compte.</strong> Ni e-mail, ni mot de passe, ni licence. La chaîne est l&#x27;identité : qui a le secret <code>S</code> a accès au casier ; qui ne l&#x27;a pas n&#x27;a rien.</li>
@@ -149,7 +149,7 @@ model ChainDoc {
   @@index([chainId, deletedAt])
 }
 </code></pre>
-<p>Aucune table d&#x27;utilisateurs, d&#x27;appareils ni de licences. Le conteneur applique le schéma au démarrage (<code>prisma db push</code>) : sur une base qui contient encore les tables de la version avec compte, il refuse (perte de données) et redémarre en boucle. D&#x27;où la bascule sur une base neuve (<code>docs/BASCULE-PROD.md</code>).</p>
+<p>Aucune table d&#x27;utilisateurs, d&#x27;appareils ni de licences. Le conteneur applique le schéma au démarrage (<code>prisma db push</code>) : sur une base qui contient encore les tables de la version avec compte, il refuse (perte de données) et redémarre en boucle. D&#x27;où la bascule sur une base neuve, le 01/11/2026.</p>
 <h3 id="42-fichiers">4.2 Fichiers</h3>
 <ul>
 <li>Racine <code>CHAIN_FILES_ROOT</code> (production : <code>/data/chain</code>, dans le volume <code>lector-data</code> ; développement : <code>back/dev-chain</code>).</li>

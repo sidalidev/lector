@@ -53,14 +53,6 @@ test("D18 et D26 : les pages du site ne chargent rien d'un autre site", () => {
   assert.doesNotMatch(privacy, /surikov\.github\.io/);
 });
 
-test("D30 : l'archive de la bascule naît en 600 dans le conteneur, sans chmod de l'hôte sur un fichier de root", () => {
-  const plan = lire("docs/BASCULE-PROD.md");
-  const etape2 = plan.slice(plan.indexOf("## 2."), plan.indexOf("## 3."));
-  assert.doesNotMatch(etape2, /^\s*chmod /m);
-  assert.match(etape2, /umask 077 && tar czf/);
-  assert.match(etape2, /chown "\$PROPRIETAIRE"/);
-});
-
 test("D31 : le README décrit la mise à jour d'Android par APK signé, pas par OTA du bundle", () => {
   const lignes = lire("README.md").split("\n").filter((l) => /OTA/.test(l) && /Android/.test(l));
   assert.ok(lignes.length > 0);

@@ -128,7 +128,7 @@ Chaque défaut a son test de régression, vérifié en échec sur le code d'avan
 - **Scanner du QR** (`BarcodeDetector` et caméra) : le code et sa lecture par `lireSaisie` sont testés, pas la détection par caméra. Seuls certains navigateurs l'offrent (`docs/CHAINE.md` § 3.6).
 - **Site et serveur web** : la page `/sync/`, l'absence de ressource tierce et les liens de téléchargement sont vérifiés sur les fichiers ; l'en-tête `frame-ancestors` de `/app/` (`deploy/nginx.conf`) et la commande d'archive du plan de bascule (Docker en root) ne sont pas exécutés ici.
 - **Touch ID** : le verrou est injecté dans les tests de `ChaineDesktop`, jamais déclenché pour de vrai.
-- **Bascule de production** (`docs/BASCULE-PROD.md`) : aucune commande de ce plan n'a été lancée ; le comportement de Traefik et des sauvegardes n'est pas testable ici.
+- **Bascule de production** (faite le 01/11/2026) : le comportement de Traefik et des sauvegardes n'est pas testable ici.
 - **Purge sur une vraie durée** : la purge des 30 jours et des 180 jours est testée avec des dates simulées.
 
 ## Lancer

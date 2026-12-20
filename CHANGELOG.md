@@ -22,6 +22,7 @@
 - Booklet: mermaid diagrams are drawn in it, on white paper whatever the app's theme, and images show at their size, never wider than the text or taller than the page. An image that cannot be found leaves its description, as in the note.
 - Mac: in the booklet, This note / Whole folder, Staples / Sewing and the close button answer the click again (they sat under the window's title bar, which took the click to move the window).
 - Booklet, prettier with less ink: chapter titles in the app's color with their number above, contents titled in the language of the text, a hairline frame instead of a grey fill around code and tablatures, no ligatures in code, and French punctuation (: ; ? !) never starts a line.
+- Shared editing: the server uses a fixed version of its WebSocket library (ws 8.23), so a client can no longer make it use more and more memory by flooding it with pings.
 
 ## 2.4.0 (2026-12-04)
 

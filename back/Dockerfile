@@ -12,8 +12,7 @@ COPY . .
 
 # Jamais root : le code reste à root en lecture seule, la base et les blocs
 # vont dans le volume /data, à l'utilisateur node (uid 1000). Un volume neuf
-# reprend ce propriétaire ; un volume existant se change une fois à la main
-# (docs/BASCULE-PROD.md).
+# reprend ce propriétaire ; un volume existant se change une fois à la main.
 RUN mkdir -p /data && chown node:node /data
 USER node
 

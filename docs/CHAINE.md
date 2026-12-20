@@ -2,7 +2,7 @@
 
 Lector 2.0 est gratuit et sans compte. La synchronisation entre appareils passe par une **chaîne** : un secret tiré sur un appareil de l'utilisateur, d'où sortent toutes les clés. Le serveur ne garde que des blocs chiffrés qu'il ne sait pas ouvrir.
 
-Statut : implémenté (serveur `back/`, clients `front/src/services/chaine/`, `front/desktop/`, écrans `front/src/components/ChaineSync.jsx`) et testé (`docs/CHAINE-TESTS.md`). Mise en production : `docs/BASCULE-PROD.md`.
+Statut : implémenté (serveur `back/`, clients `front/src/services/chaine/`, `front/desktop/`, écrans `front/src/components/ChaineSync.jsx`) et testé (`docs/CHAINE-TESTS.md`). En production depuis le 01/11/2026.
 
 ## 0. En bref
 
@@ -169,7 +169,7 @@ model ChainDoc {
 }
 ```
 
-Aucune table d'utilisateurs, d'appareils ni de licences. Le conteneur applique le schéma au démarrage (`prisma db push`) : sur une base qui contient encore les tables de la version avec compte, il refuse (perte de données) et redémarre en boucle. D'où la bascule sur une base neuve (`docs/BASCULE-PROD.md`).
+Aucune table d'utilisateurs, d'appareils ni de licences. Le conteneur applique le schéma au démarrage (`prisma db push`) : sur une base qui contient encore les tables de la version avec compte, il refuse (perte de données) et redémarre en boucle. D'où la bascule sur une base neuve, le 01/11/2026.
 
 ### 4.2 Fichiers
 

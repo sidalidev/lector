@@ -64,7 +64,7 @@ The relay holds no name, email or account, so the operator cannot find your data
 
 ## Known gaps
 
-The privacy policy, `PRIVACY.md` and the threat model state the current situation (7 days, copies possibly in backups). Closing these gaps would allow them to state 3 days; until then they must not say so (`docs/BASCULE-PROD.md`):
+The privacy policy, `PRIVACY.md` and the threat model state the current situation (7 days, copies possibly in backups). Closing these gaps would allow them to state 3 days; until then they must not say so:
 
 1. **Traefik** (outside this repository): today it logs every request and rotates after 7 days. Target: request headers explicitly dropped, only errors logged (or the IP field dropped), rotated after 3 days. Procedure in the operator's infrastructure notes (`TRAEFIK_LOGS_ERREURS_SEULEMENT.md`).
 2. **Web server log**: fixed in this repository, not deployed yet. `deploy/nginx.conf` now sets `access_log off;` (the stock format recorded `X-Forwarded-For`, so the visitor's IP). Until this branch is deployed, production still writes that log. The nginx error log can still record the IP address of a failed request (line 12).
