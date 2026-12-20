@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.3 (2026-12-20)
+
+- Phone: the Notes sheet scrolls again. On a recent Android WebView (Chromium 144 or later, GrapheneOS's included), the list of notes stayed stuck where it opened.
+- Find a note, at the top of the note list, also looks at folder names: type a folder and its notes come up, each with its folder under its name. It says so when nothing matches.
+
 ## 2.4.2 (2026-12-20)
 
 - Recent, Just arrived: a note created somewhere else (another device, or another app that writes into your folder) shows at the top of Recent until you open it, a week at most, and Recent in the note list counts them. The list stays on the device, like the rest of Recent.

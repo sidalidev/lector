@@ -19,6 +19,7 @@ const en = {
   // Sidebar
   'sidebar.panel': 'Side panel',
   'sidebar.searchFile': 'Find a note',
+  'sidebar.searchNone': 'No note or folder with that name',
   'sidebar.changeSource': 'Change source',
   'sidebar.newFile': 'New note',
   'sidebar.createFirst': 'Write your first note',

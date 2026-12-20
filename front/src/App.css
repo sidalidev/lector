@@ -847,9 +847,19 @@ body.is-resizing-sidebar * {
   /* ============================================ */
   /* POPOVER: Sidebar content overrides           */
   /* ============================================ */
+  /* Dans la feuille, c'est son contenu qui défile, liste des notes comprise :
+     la liste n'y est donc plus un conteneur de défilement. Depuis Chromium 144,
+     un conteneur qui n'a rien à faire défiler retient quand même le geste dès
+     qu'il porte overscroll-behavior, et la feuille ne défilait plus du tout. */
   .mobile-popover .sidebar {
     background: transparent;
-    height: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .mobile-popover .sidebar-nav {
+    flex: none;
+    overflow: visible;
   }
 
   /* ============================================ */
@@ -908,10 +918,11 @@ button,
   -webkit-touch-callout: none;
 }
 
-/* Smooth momentum scrolling everywhere */
+/* Smooth momentum scrolling everywhere. Seulement sur ce qui défile vraiment :
+   overscroll-behavior retient le geste même sur un conteneur qui ne défile pas. */
 .document-view,
 .mobile-popover-content,
-.sidebar,
+.sidebar-nav,
 .global-search-results {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;

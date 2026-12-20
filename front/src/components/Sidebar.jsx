@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect, useCallback, useRef, memo } from 'react';
 import { Folder, FolderOpen, FileText, Copy, Search, Plus, CalendarCheck, ListPlus, History, SquarePen } from 'lucide-react';
 import fileSystem from '../services/fileSystem';
-import normalizeSearch from '../utils/normalizeSearch';
+import { trouverNotes } from '../utils/trouverNotes';
 import { t } from '../services/i18n'
 import './Sidebar.css';
 
@@ -189,25 +189,21 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewF
     return () => window.removeEventListener('click', close);
   }, [contextMenu]);
 
-  // Flatten file tree for quick search
+  // Toutes les notes de l'arbre, chacune avec le nom de ses dossiers (« Jardin / Potager »).
   const flatFiles = useMemo(() => {
     const result = [];
-    const walk = (items) => {
+    const walk = (items, dossier) => {
       for (const item of items) {
-        if (!item.isDirectory) result.push(item);
-        if (item.isDirectory && item.children) walk(item.children);
+        if (!item.isDirectory) result.push({ ...item, dossier });
+        if (item.isDirectory && item.children) walk(item.children, dossier ? `${dossier} / ${item.name}` : item.name);
       }
     };
-    walk(files);
+    walk(files, '');
     return result;
   }, [files]);
 
-  // Fuzzy search results
-  const quickSearchResults = useMemo(() => {
-    if (!quickSearchQuery || quickSearchQuery.length < 1) return null;
-    const q = normalizeSearch(quickSearchQuery);
-    return flatFiles.filter(f => normalizeSearch(f.name).includes(q)).slice(0, 20);
-  }, [quickSearchQuery, flatFiles]);
+  // Une note se trouve par son nom ou par celui d'un de ses dossiers.
+  const quickSearchResults = useMemo(() => trouverNotes(flatFiles, quickSearchQuery), [quickSearchQuery, flatFiles]);
 
   const sortedFiles = useMemo(() => trier(files), [files]);
 
@@ -273,10 +269,16 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewF
               onClick={() => { openFile(f.path); setQuickSearchQuery(''); }}
             >
               <FileText size={14} />
-              <span className="search-result-name">{f.name.replace(/\.(md|markdown)$/i, '')}</span>
+              <span className="search-result-text">
+                <span className="search-result-name">{f.name.replace(/\.(md|markdown)$/i, '')}</span>
+                {f.dossier && <span className="search-result-folder">{f.dossier}</span>}
+              </span>
             </button>
           ))}
         </div>
+      )}
+      {quickSearchResults && quickSearchResults.length === 0 && (
+        <p className="sidebar-search-empty">{t('sidebar.searchNone')}</p>
       )}
 
       {rootDirPath && (onOpenToday || onOpenRecent || onNewFile) && (
