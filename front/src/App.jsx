@@ -781,6 +781,9 @@ function App() {
     }
   }, []);
 
+  // Une case cochée sur le widget Android, écrite par l'app : la note ouverte suit.
+  useEffect(() => rappels.ecouterCochesEcrites(handleTodayNoteChanged), [handleTodayNoteChanged]);
+
   const openToday = useCallback(() => {
     setShowRecent(false);
     setShowToday(true);
@@ -801,15 +804,22 @@ function App() {
     if (r === null) setRecents(retirerRecent(chemin));
   }, []);
 
-  // Widget Tasks d'Android : « + » ouvre New task, le titre ouvre la vue Tasks.
-  // Au lancement à froid, l'action attend que le dossier des notes soit prêt.
+  // Widget Tasks d'Android : « + » ouvre New task, ou la page Tasks sur la liste
+  // que le widget affiche, prête à recevoir une ligne ; le titre ouvre la page,
+  // sur la carte de cette liste. Au lancement à froid, l'action attend que le
+  // dossier des notes soit prêt.
   const [actionWidget, setActionWidget] = useState(null);
-  useEffect(() => rappels.ecouterWidget((a) => setActionWidget({ a })), []);
+  const [carteDemandee, setCarteDemandee] = useState(null); // { chemin, n, ecrire } : la carte à montrer (et à remplir)
+  useEffect(() => rappels.ecouterWidget((a, chemin) => setActionWidget({ a, chemin })), []);
   useEffect(() => {
     if (!actionWidget || !rootDirPath) return;
     setActionWidget(null);
     if (actionWidget.a === 'nouvelle') handleNewTask();
     else if (actionWidget.a === 'taches') openToday();
+    else if (actionWidget.a === 'liste' || actionWidget.a === 'carte') {
+      openToday();
+      if (actionWidget.chemin) setCarteDemandee({ chemin: actionWidget.chemin, n: Date.now(), ecrire: actionWidget.a === 'liste' });
+    }
   }, [actionWidget, rootDirPath, handleNewTask, openToday]);
 
   // Écran 1 : le dossier des notes est prêt (créé, rouvert ou choisi).
@@ -1234,6 +1244,7 @@ function App() {
                   onNoteChanged={handleTodayNoteChanged}
                   onNotesChanged={() => setSidebarRefreshKey(k => k + 1)}
                   newListRequest={demandeListe}
+                  showList={carteDemandee}
                 />
               </Suspense>
             </ErrorBoundary>

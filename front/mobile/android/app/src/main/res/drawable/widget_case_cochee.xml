@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A task ticked on the Tasks widget, waiting to be written in its note. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp" android:height="20dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@color/widget_accent"
+        android:pathData="M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0" />
+    <path android:strokeColor="@color/widget_sur_accent" android:strokeWidth="2.4"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M7.5,12.5L10.5,15.5L16.5,9" />
+</vector>

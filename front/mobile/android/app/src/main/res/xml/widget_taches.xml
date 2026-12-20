@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
+    android:configure="com.lector.app.TachesWidgetConfig"
+    android:widgetFeatures="reconfigurable"
     android:initialLayout="@layout/widget_taches"
     android:previewLayout="@layout/widget_taches"
     android:minWidth="180dp"

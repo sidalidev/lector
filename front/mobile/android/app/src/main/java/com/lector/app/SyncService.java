@@ -42,6 +42,8 @@ public class SyncService extends Service {
 
     static final String VERIFIER = "com.lector.app.VERIFIER";
     static final String RECONNECTER = "com.lector.app.RECONNECTER";
+    /** Ticks made on the widget: a pass writes them soon. */
+    static final String COCHES = "com.lector.app.COCHES";
 
     private static final String TAG = "LectorSync";
     private static final String CANAL = "live";
@@ -118,6 +120,16 @@ public class SyncService extends Service {
         c.stopService(new Intent(c, SyncService.class));
     }
 
+    /**
+     * A task ticked on the widget: the next pass, grouped with the ticks that
+     * follow, writes it in its note. With the app on screen, the app does.
+     */
+    static void ecrireCoches(Context c) {
+        SyncService s = instance;
+        if (s != null) s.principal.post(() -> s.demanderPassage(REGROUPER));
+        else demarrer(c, COCHES);
+    }
+
     /** Back in the background: catch up with what arrived while on screen. */
     static void quittePremierPlan(Context c) {
         SyncService s = instance;
@@ -170,6 +182,8 @@ public class SyncService extends Service {
         if (RECONNECTER.equals(a)) {
             etagVu = null;
             reconnecter();
+        } else if (COCHES.equals(a)) {
+            demanderPassage(REGROUPER);
         } else if (VERIFIER.equals(a)) {
             garde(this);
             if (SystemClock.elapsedRealtime() - dernierOctet > SILENCE_MAX) reconnecter();

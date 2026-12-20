@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {
   analyserLigne, analyserNote, basculerTache, vueAujourdhui, rappelsAProgrammer,
   ligneTache, ajouterAInbox, instantLocal, jourLocal, ajouterJours, nomDeNote, tachesWidget,
-  resumerNote, estListe, vueListes, ajouterALaListe, fichierDeListe, LISTE_ANCIENNE_MS, texteLisible,
+  resumerNote, estListe, vueListes, ajouterALaListe, fichierDeListe, LISTE_ANCIENNE_MS, texteLisible, listesWidget,
 } from "./taches.js";
 
 // Node relit TZ à chaque changement : chaque test fixe le fuseau qu'il suppose.
@@ -327,6 +327,17 @@ test("vueListes : l'Inbox d'abord, les notes surtout faites de cases, les listes
   assert.deepEqual([v[2].ouvertes.length, v[2].total], [0, 0], "une liste vide retenue sur cet appareil");
 });
 
+test("vueListes : une liste finie n'a plus de carte, sauf celle qu'on demande de garder", () => {
+  const midi = new Date(2026, 11, 20, 12).getTime();
+  const finie = resumerNote("# Courses\n\n- [x] lait ✅ 2026-12-01\n- [x] riz ✅ 2026-12-02\n", "cloud://Courses.md");
+  const guide = resumerNote("# Guide\n\nDu texte.\nEncore.\n- [x] une case ✅ 2026-12-01\n", "cloud://Guide.md");
+  const taches = [...finie.taches, ...guide.taches];
+  const autres = { "cloud://Courses.md": finie.autres, "cloud://Guide.md": guide.autres };
+  assert.deepEqual(vueListes(taches, { autres, maintenant: midi }).map((c) => c.nom), ["Inbox"]);
+  const v = vueListes(taches, { autres, garder: ["cloud://Courses.md", "cloud://Guide.md"], maintenant: midi });
+  assert.deepEqual(v.map((c) => [c.nom, c.ouvertes.length, c.total]), [["Inbox", 0, 0], ["Courses", 0, 2]], "le guide reste un document");
+});
+
 test("vueListes : sans note Inbox, une carte Inbox sans chemin ; une note sans décompte n'est pas une liste", () => {
   const t1 = analyserNote("- [ ] seule\n", "cloud://Seule.md");
   const v = vueListes(t1, { autres: {}, maintenant: new Date(2026, 11, 20, 12).getTime() });
@@ -395,5 +406,20 @@ test("texteLisible : le texte d'une tâche sans gras, italique, code ni adresse 
   const t1 = analyserLigne("- [ ] 🔴 **QIS : message à Vincent**, avant d'ouvrir l'accès ⏰ 2026-12-21 09:30");
   assert.equal(t1.texte, "🔴 QIS : message à Vincent, avant d'ouvrir l'accès");
   assert.equal(analyserLigne("- [ ] **").texte, "**", "une tâche faite seulement de syntaxe garde son texte");
+});
+
+test("listesWidget : l'Inbox puis les listes, leurs tâches ouvertes dans l'ordre de la note", () => {
+  const midi = new Date(2026, 11, 20, 12).getTime();
+  const action = resumerNote("# Action\n\n- [ ] **Jeu de pinceaux**\n- [x] Ruban ✅ 2026-12-20\n- [ ] Housse de volant 📅 2026-12-21\n", "cloud://Courses/Action.md");
+  const guide = resumerNote("# Guide\n\nDu texte.\nEncore.\n- [ ] une case\n", "cloud://Guide.md");
+  const taches = [...action.taches, ...guide.taches];
+  const autres = { "cloud://Courses/Action.md": action.autres, "cloud://Guide.md": guide.autres };
+  const l = listesWidget(taches, { autres, inbox: "cloud://Inbox.md", maintenant: midi });
+  assert.deepEqual(l.map((g) => [g.cle, g.nom, g.taches.length]), [["cloud://Inbox.md", "Inbox", 0], ["cloud://Courses/Action.md", "Action", 2]]);
+  assert.deepEqual(l[1].taches[0], { titre: "Jeu de pinceaux", chemin: "cloud://Courses/Action.md", ligne: 3, brut: "- [ ] **Jeu de pinceaux**", jour: null, heure: null });
+  assert.equal(l[1].taches[1].jour, "2026-12-21");
+  const beaucoup = resumerNote(Array.from({ length: 60 }, (_, i) => `- [ ] n${i}`).join("\n"), "cloud://Longue.md");
+  assert.equal(listesWidget(beaucoup.taches, { autres: { "cloud://Longue.md": 0 }, maintenant: midi })[1].taches.length, 40, "40 tâches au plus par liste");
+  assert.equal(listesWidget([], { maintenant: midi })[0].cle, "inbox", "sans chemin connu, l'Inbox garde une clé");
 });
 

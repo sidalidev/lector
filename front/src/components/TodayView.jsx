@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { Plus, BellOff, ListPlus, Inbox, ChevronDown, ChevronUp, ChevronRight } from 'lucide-react'
 import {
   abonner, etatTaches, etatPermission, demanderPermission,
-  basculerDansNote, actualiser, actualiserBientot, noteEcrite,
+  basculerDansNote, actualiser, actualiserBientot, noteEcrite, inboxDe, montrerClavier,
   ajouterTache, ajouterALaNote, creerListe, listesVides, retenirListeVide, oublierListesVides,
 } from '../services/rappels'
 import { vueAujourdhui, vueListes, nomDeNote, ajouterJours, jourLocal } from '../services/taches/taches.js'
@@ -37,6 +37,8 @@ const cleCarte = (carte) => (carte.inbox ? 'inbox' : carte.chemin)
 
 // Dernière demande « New list » servie : la page peut être montée après la demande.
 let derniereDemandeDeListe = 0
+// Dernière carte demandée par le widget Android (son instant), servie une fois.
+let derniereCarteDemandee = 0
 
 function Ligne({ tache, aujourdhui, fait, avecNote, onCocher, onOuvrir }) {
   const date = tache.jour ? quand(tache, aujourdhui) : null
@@ -68,15 +70,52 @@ function Ligne({ tache, aujourdhui, fait, avecNote, onCocher, onOuvrir }) {
  * aujourd'hui (pour pouvoir les décocher) et, pour une liste, le champ qui
  * ajoute une ligne à la note.
  */
-function Carte({ titre, icone: Icone, ton, ouvertes, faites, enAttente = [], avecNote, etendue, onEtendre, onTitre, ajout, focus, vide, aujourdhui, enVol, onCocher, onOuvrir }) {
+function Carte({ titre, icone: Icone, ton, ouvertes, faites, enAttente = [], avecNote, etendue, onEtendre, onTitre, ajout, focus, ecrire, vide, aujourdhui, enVol, onCocher, onOuvrir }) {
+  const carte = useRef(null)
   const champ = useRef(null)
   const [texte, setTexte] = useState('')
 
+  // Carte demandée (focus : l'instant de la demande). Pour la voir : en haut de
+  // l'écran. Pour écrire : le curseur dans le champ, au milieu de l'écran.
   useEffect(() => {
-    if (!focus) return
-    champ.current?.focus()
-    champ.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [focus])
+    if (!focus) return undefined
+    if (!ecrire) {
+      const image = requestAnimationFrame(() => carte.current?.scrollIntoView?.({ block: 'start' }))
+      return () => cancelAnimationFrame(image)
+    }
+    const montrer = () => champ.current?.scrollIntoView?.({ block: 'center' })
+    // Le clavier qui s'ouvre rétrécit la fenêtre : le champ revient au milieu de ce qui reste.
+    let fin = null
+    const suivre = () => {
+      window.addEventListener('resize', montrer)
+      clearTimeout(fin)
+      fin = setTimeout(() => window.removeEventListener('resize', montrer), 1500)
+    }
+    // Demandé depuis le widget, l'app revient au premier plan juste après : un
+    // focus pris avant ne montre pas le clavier. Sur un écran tactile, on le
+    // reprend tant que le clavier n'est pas là (la fenêtre n'a pas rétréci).
+    const hauteur = window.innerHeight
+    const sansClavier = () => window.innerHeight > hauteur - 120
+    const prendre = () => {
+      const el = champ.current
+      if (!el) return
+      if (document.activeElement === el && sansClavier()) el.blur()
+      el.focus()
+      if (sansClavier()) montrerClavier()
+      montrer()
+      suivre()
+    }
+    prendre()
+    const tactile = window.matchMedia?.('(pointer: coarse)').matches
+    if (tactile) window.addEventListener('focus', prendre, { once: true })
+    const minuteurs = tactile ? [400, 1000].map((ms) => setTimeout(() => { if (sansClavier()) prendre() }, ms)) : []
+    return () => {
+      window.removeEventListener('focus', prendre)
+      window.removeEventListener('resize', montrer)
+      minuteurs.forEach(clearTimeout)
+      clearTimeout(fin)
+    }
+  }, [focus, ecrire])
 
   const visibles = etendue ? ouvertes : ouvertes.slice(0, APERCU)
   const cachees = ouvertes.length - visibles.length
@@ -103,7 +142,7 @@ function Carte({ titre, icone: Icone, ton, ouvertes, faites, enAttente = [], ave
   }
 
   return (
-    <section className={`task-card${ton ? ` ${ton}` : ''}`}>
+    <section ref={carte} className={`task-card${ton ? ` ${ton}` : ''}`}>
       <header className="task-card-head">
         {onTitre ? (
           <button className="task-card-title" onClick={onTitre} title={t('tasks.openNote')}>
@@ -206,7 +245,7 @@ function NouvelleListe({ onClose, onCreate }) {
  * note faite surtout de cases à cocher. On coche et on ajoute sur la carte ;
  * toucher un titre ou une tâche ouvre la note.
  */
-export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteChanged, onNotesChanged, newListRequest = 0 }) {
+export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteChanged, onNotesChanged, newListRequest = 0, showList = null }) {
   const etat = useSyncExternalStore(abonner, etatTaches)
   const [maintenant, setMaintenant] = useState(() => Date.now())
   const [enVol, setEnVol] = useState(() => new Map())
@@ -215,7 +254,7 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
   const [vides, setVides] = useState(listesVides)
   const [dialogueListe, setDialogueListe] = useState(false)
   const [voirAnciennes, setVoirAnciennes] = useState(false)
-  const [focusSur, setFocusSur] = useState(null)
+  const [focusSur, setFocusSur] = useState(null) // { chemin, n, ecrire } : la carte à montrer, et à remplir si ecrire
   const [erreur, setErreur] = useState(null)
   const [permission, setPermission] = useState(null)
 
@@ -231,6 +270,28 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
     setDialogueListe(true)
   }, [newListRequest])
 
+  // Widget Android : son titre montre la carte de sa liste ; son « + » y met le curseur.
+  useEffect(() => {
+    if (!showList?.chemin || showList.n <= derniereCarteDemandee) return
+    derniereCarteDemandee = showList.n
+    setFocusSur({ chemin: showList.chemin, n: showList.n, ecrire: !!showList.ecrire })
+  }, [showList])
+
+  // Android : le retour ferme le clavier sans quitter le champ. Le champ lâche
+  // le curseur, et les boutons ronds du bas reviennent.
+  useEffect(() => {
+    if (!window.matchMedia?.('(pointer: coarse)').matches) return undefined
+    let hauteur = window.innerHeight
+    const surRedimension = () => {
+      const h = window.innerHeight
+      const actif = document.activeElement
+      if (h > hauteur + 120 && actif?.closest?.('.task-card-add')) actif.blur()
+      hauteur = h
+    }
+    window.addEventListener('resize', surRedimension)
+    return () => window.removeEventListener('resize', surRedimension)
+  }, [])
+
   // Une liste créée ici a reçu sa première tâche, ou sa note a disparu : plus besoin de la retenir.
   useEffect(() => {
     if (!etat.pret || !vides.length) return
@@ -243,12 +304,23 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
   const aujourdhui = jourLocal(maintenant)
   const taches = useMemo(() => etat.taches.map((x) => ({ ...x, echeanceSeule: !x.heure })), [etat.taches])
   const vue = useMemo(() => vueAujourdhui(taches, maintenant), [taches, maintenant])
+  const cheminInbox = inboxDe(rootDirPath)
+  // La liste à remplir garde sa carte même finie, ou sans aucune tâche, tant que sa note existe.
+  const versInbox = (chemin) => chemin === (cheminInbox || 'inbox')
+  const demandee = focusSur?.chemin && !versInbox(focusSur.chemin) ? focusSur.chemin : null
+  const aGarder = useMemo(
+    () => (demandee && (!etat.chemins || etat.chemins.includes(demandee)) ? [demandee] : []),
+    [demandee, etat.chemins],
+  )
   const listes = useMemo(() => vueListes(taches, {
-    autres: etat.autres, dates: etat.dates, vides, maintenant, inbox: rootDirPath === 'cloud://' ? 'cloud://Inbox.md' : null,
-  }), [taches, etat.autres, etat.dates, vides, maintenant, rootDirPath])
+    autres: etat.autres, dates: etat.dates, vides: [...vides, ...aGarder], garder: aGarder, maintenant, inbox: cheminInbox,
+  }), [taches, etat.autres, etat.dates, vides, aGarder, maintenant, cheminInbox])
   // Les listes qui n'ont pas bougé depuis deux mois attendent sous « Older lists ».
   const vivantes = listes.filter((c) => !c.ancienne)
   const anciennes = listes.filter((c) => c.ancienne)
+  // La carte à remplir est parmi les anciennes : elles se déplient.
+  const aDeplier = !!focusSur && anciennes.some((c) => c.chemin === focusSur.chemin)
+  useEffect(() => { if (aDeplier) setVoirAnciennes(true) }, [aDeplier, focusSur?.n])
   const total = vue.enRetard.length + vue.aujourdhui.length + vue.aVenir.length
   const rappels = [
     { cle: 'retard', titre: t('tasks.overdue'), ton: 'late', taches: vue.enRetard },
@@ -324,7 +396,7 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
       haptique('confirm', 'note')
       noteEcrite(r.chemin, r.contenu)
       setVides(retenirListeVide(r.chemin))
-      setFocusSur(r.chemin)
+      setFocusSur({ chemin: r.chemin, n: Date.now(), ecrire: true })
       if (r.creee) onNotesChanged?.()
       return true
     } catch (err) {
@@ -366,7 +438,8 @@ export default function TodayView({ rootDirPath, onOpenTask, onNewTask, onNoteCh
           label: t('tasks.addTo', { name: nom }),
           onAjouter: (texte) => ajouter(c, texte),
         }}
-        focus={focusSur === c.chemin}
+        focus={focusSur && (focusSur.chemin === c.chemin || (c.inbox && versInbox(focusSur.chemin))) ? focusSur.n : 0}
+        ecrire={!!focusSur?.ecrire}
         vide={c.inbox ? t('tasks.inboxEmpty') : c.total ? t('tasks.allDone') : null}
         {...lignes}
       />

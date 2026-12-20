@@ -13,7 +13,7 @@
 // à la fin d'une synchro et après une écriture de Lector.
 
 import fileSystem from './fileSystem'
-import { resumerNote, rappelsAProgrammer, rappelsNatifs, tachesWidget, basculerTache, jourLocal, ligneTache, ajouterAInbox, ajouterALaListe, fichierDeListe, nomDeNote } from './taches/taches.js'
+import { resumerNote, rappelsAProgrammer, rappelsNatifs, tachesWidget, listesWidget, basculerTache, jourLocal, ligneTache, ajouterAInbox, ajouterALaListe, fichierDeListe, nomDeNote } from './taches/taches.js'
 import { cheminDans } from '../utils/chemins'
 
 const NOM_INBOX = 'Inbox.md'
@@ -40,6 +40,9 @@ async function moteurAndroid() {
     requestPermissions: () => pluginRappels.requestPermissions(),
     programmer: (o) => pluginRappels.programmer(o),
     lancement: () => pluginRappels.lancement(),
+    coches: () => pluginRappels.coches(),
+    clavier: () => pluginRappels.clavier(),
+    cochesEcrites: (o) => pluginRappels.cochesEcrites(o),
     addListener: (nom, fn) => pluginRappels.addListener(nom, fn),
   }
 }
@@ -180,10 +183,14 @@ export function actualiser(root) {
   enCours = (async () => {
     if (etat.root !== root) publier({ root, taches: [], autres: {}, dates: {}, chemins: null, pret: false })
     try {
+      // Cases cochées sur le widget que le passage de fond n'a pas encore écrites.
+      const cochees = android() ? await ecrireCochesDuWidget(root) : []
       const { taches, autres, dates, chemins, complet } = await collecterTaches(root)
       if (etat.root !== root) return
       publier({ taches, autres, dates, chemins, pret: true, complet })
-      if (complet) await (android() ? programmerAndroid(root, taches) : programmer(rappelsAProgrammer(taches, Date.now())))
+      if (complet) await (android() ? programmerAndroid(root, { taches, autres, dates }) : programmer(rappelsAProgrammer(taches, Date.now())))
+      // Après les nouvelles listes du widget, où ces lignes ne sont déjà plus.
+      if (complet && cochees.length) await (await moteurAndroid()).cochesEcrites({ coches: JSON.stringify(cochees) })
     } catch (err) {
       console.warn('[Lector] Reminders not refreshed:', err?.message || err)
       if (etat.root === root) publier({ pret: true })
@@ -252,9 +259,17 @@ async function programmer(liste) {
   programmerWeb(liste)
 }
 
-async function programmerAndroid(root, taches) {
+/** Chemin de l'Inbox du vault de la chaîne (ailleurs, c'est la note nommée Inbox). */
+export const inboxDe = (root) => (root === 'cloud://' ? cheminDans(root, NOM_INBOX) : null)
+
+async function programmerAndroid(root, { taches, autres, dates }) {
   const { LN } = await notifications()
-  await LN.programmer({ source: root, rappels: JSON.stringify(rappelsNatifs(taches)), widget: JSON.stringify(tachesWidget(taches)) })
+  await LN.programmer({
+    source: root,
+    rappels: JSON.stringify(rappelsNatifs(taches)),
+    widget: JSON.stringify(tachesWidget(taches)),
+    listes: JSON.stringify(listesWidget(taches, { autres, dates, inbox: inboxDe(root) })),
+  })
 }
 
 async function programmerNatif(liste) {
@@ -318,7 +333,13 @@ function signalerOuverture(o) {
   for (const fn of ecouteursOuverture) fn(o)
 }
 
-/** Android : l'app vient d'être lancée en touchant un rappel. */
+/** Android : montre le clavier pour le champ que la page vient de prendre (sans toucher l'écran, il ne vient pas). */
+export function montrerClavier() {
+  if (!android()) return
+  moteurAndroid().then((LN) => LN.clavier()).catch(() => {})
+}
+
+/** Android : l'app vient d'être lancée en touchant un rappel ou le widget Tasks (pas de dernière note rouverte). */
 export async function lanceParRappel() {
   if (!android()) return false
   try { return (await (await notifications()).LN.lancement()).rappel === true } catch { return false }
@@ -352,14 +373,16 @@ export function ecouterOuverture(fn) {
 }
 
 /**
- * Android : le widget Tasks demande « nouvelle tâche » ou « vue Tasks ».
- * fn('nouvelle' | 'taches'). Gardé par le plugin jusqu'à la première écoute.
+ * Android : le widget Tasks demande « nouvelle tâche », « vue Tasks », de
+ * montrer la liste qu'il affiche ou d'y ajouter une ligne.
+ * fn('nouvelle' | 'taches' | 'carte' | 'liste', chemin de la liste).
+ * Gardé par le plugin jusqu'à la première écoute.
  */
 export function ecouterWidget(fn) {
   if (!android()) return () => {}
   let poignee = null
   let fini = false
-  moteurAndroid().then((LN) => LN.addListener('widget', (x) => fn(x?.action))).then((p) => {
+  moteurAndroid().then((LN) => LN.addListener('widget', (x) => fn(x?.action, x?.chemin || null))).then((p) => {
     if (fini) p.remove(); else poignee = p
   }).catch(() => {})
   return () => { fini = true; poignee?.remove() }
@@ -398,6 +421,55 @@ export function basculerDansNote(tache) {
     await ecrireNote(tache.chemin, r.contenu)
     return r
   })
+}
+
+// --- Cases cochées sur le widget Android ---
+// Le widget coche tout de suite et garde la case en attente ; le passage de
+// fond l'écrit dans la note. L'app ouverte avant lui (hors ligne, sans le
+// direct) l'écrit elle-même : la page Tasks et la note ouverte suivent.
+
+const ecouteursCoches = new Set()
+
+/** fn(chemin, contenu) : une note vient de changer par une case cochée sur le widget. */
+export function ecouterCochesEcrites(fn) {
+  ecouteursCoches.add(fn)
+  return () => { ecouteursCoches.delete(fn) }
+}
+
+/** Coche la tâche si elle est encore ouverte. null si elle n'y est plus ou l'est déjà. */
+function cocherDansNote(tache) {
+  return chacunSonTour(tache.chemin, async () => {
+    const contenu = await lireNote(tache.chemin)
+    if (typeof contenu !== 'string') return null
+    const r = basculerTache(contenu, tache.ligne, jourLocal(Date.now()), tache.brut)
+    if (!r?.fait) return null
+    await ecrireNote(tache.chemin, r.contenu)
+    return r
+  })
+}
+
+/** Écrit les cases cochées sur le widget pour ce vault ; renvoie celles qui quittent la file. */
+async function ecrireCochesDuWidget(root) {
+  let coches
+  try {
+    coches = JSON.parse((await (await moteurAndroid()).coches())?.coches || '[]')
+  } catch {
+    return []
+  }
+  const faites = []
+  for (const t of Array.isArray(coches) ? coches : []) {
+    if (typeof t?.chemin !== 'string' || !t.chemin.startsWith(root)) continue
+    try {
+      const r = await cocherDansNote(t)
+      faites.push(t)
+      if (!r) continue
+      noteEcrite(t.chemin, r.contenu)
+      ecouteursCoches.forEach((fn) => fn(t.chemin, r.contenu))
+    } catch {
+      // Note illisible, conflit : retentée à la prochaine relecture.
+    }
+  }
+  return faites
 }
 
 /**

@@ -7,10 +7,17 @@
     <color name="widget_accent">#6E2A22</color>
     <color name="widget_sur_accent">#FBF7EF</color>
     <string name="widget_nom">Tasks</string>
-    <string name="widget_description">Overdue, today and the next 7 days, from your notes</string>
+    <string name="widget_description">Your reminders, your Inbox or one of your lists</string>
     <string name="widget_ajouter">New task</string>
     <string name="widget_vide">Nothing due this week</string>
     <string name="widget_retard">Overdue</string>
     <string name="widget_aujourdhui">Today</string>
     <string name="widget_suite">Next 7 days</string>
+    <string name="widget_rappels">Reminders: overdue, today, next 7 days</string>
+    <string name="widget_config_titre">Show in this widget</string>
+    <string name="widget_config_aide">Open Lector once and your lists show up here.</string>
+    <string name="widget_liste_vide">Nothing left on this list</string>
+    <string name="widget_ajouter_liste">Add to this list</string>
+    <string name="widget_cocher">Mark as done</string>
+    <string name="widget_decocher">Mark as not done</string>
 </resources>

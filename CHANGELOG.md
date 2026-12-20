@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.4 (2026-12-20)
+
+- Android widget: each Tasks widget shows what you choose when you add it, your reminders (Overdue, Today, Next 7 days), your Inbox or one of your lists. Change it later from the widget's settings button (touch and hold the widget). A list widget is titled with the list's name and shows its open tasks in the order of the note.
+- Tick a task right on the widget: its ring fills at once, and the task is written as done in its note in the background, without opening Lector. Offline, it waits on the phone and is written as soon as the network is back, or when you open Lector. Touch it again before then to take it back.
+- On a list widget, + opens the list's card in Tasks with the cursor in its field and the keyboard up, ready for the next line; the title opens the Tasks page on that card. Touching a task still opens its note at its line.
+- Tasks, on the phone: while you type a task, the field sits in the middle of the screen above the keyboard and the round buttons step aside; closing the keyboard brings them back.
+
 ## 2.4.3 (2026-12-20)
 
 - Phone: the Notes sheet scrolls again. On a recent Android WebView (Chromium 144 or later, GrapheneOS's included), the list of notes stayed stuck where it opened.

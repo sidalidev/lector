@@ -4,6 +4,8 @@ import android.Manifest;
 import android.content.Intent;
 import android.os.Build;
 import android.os.SystemClock;
+import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -20,7 +22,7 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "Rappels", permissions = @Permission(alias = "display", strings = { Manifest.permission.POST_NOTIFICATIONS }))
 public class RappelsPlugin extends Plugin {
 
-    /** When a reminder was last tapped (elapsedRealtime). */
+    /** When a reminder or the Tasks widget was last tapped (elapsedRealtime). */
     private volatile long touche = -60_000;
 
     @Override
@@ -37,8 +39,15 @@ public class RappelsPlugin extends Plugin {
     private void ouvrir(Intent intent) {
         String w = intent == null ? null : intent.getStringExtra(TachesWidget.ACTION);
         if (w != null && (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            // "liste" and "carte": the note of the list the widget shows, to add to it or see it.
+            String chemin = intent.getStringExtra(TachesWidget.CHEMIN);
             intent.removeExtra(TachesWidget.ACTION);
-            notifyListeners("widget", new JSObject().put("action", w), true);
+            intent.removeExtra(TachesWidget.CHEMIN);
+            JSObject o = new JSObject().put("action", w);
+            if (chemin != null) o.put("chemin", chemin);
+            // Launched from the widget: the app shows what it asked for, not the last note.
+            touche = SystemClock.elapsedRealtime();
+            notifyListeners("widget", o, true);
             return;
         }
         String r = intent == null ? null : intent.getStringExtra(Rappels.EXTRA);
@@ -52,7 +61,7 @@ public class RappelsPlugin extends Plugin {
         }
     }
 
-    /** Was the app opened by tapping a reminder? Asked once, at startup. */
+    /** Was the app opened by tapping a reminder or the widget? Asked once, at startup. */
     @PluginMethod
     public void lancement(PluginCall call) {
         call.resolve(new JSObject().put("rappel", SystemClock.elapsedRealtime() - touche < 15_000));
@@ -64,9 +73,43 @@ public class RappelsPlugin extends Plugin {
             Rappels.programmer(getContext(), call.getString("source", ""), new JSONArray(call.getString("rappels", "[]")));
             String w = call.getString("widget");
             if (w != null) TachesWidget.enregistrer(getContext(), new JSONArray(w));
+            String g = call.getString("listes");
+            if (g != null) TachesWidget.enregistrerGroupes(getContext(), new JSONArray(g));
             call.resolve();
         } catch (JSONException e) {
             call.reject("Invalid reminders");
+        }
+    }
+
+    /**
+     * Shows the keyboard for the field the page just focused: opened from the
+     * widget, a focus without a touch does not bring it up by itself.
+     */
+    @PluginMethod
+    public void clavier(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            View vue = getBridge().getWebView();
+            vue.requestFocus();
+            InputMethodManager imm = getContext().getSystemService(InputMethodManager.class);
+            if (imm != null) imm.showSoftInput(vue, 0);
+        });
+        call.resolve();
+    }
+
+    /** Ticks made on the widget that no background pass has written yet. */
+    @PluginMethod
+    public void coches(PluginCall call) {
+        call.resolve(new JSObject().put("coches", TachesWidget.coches(getContext()).toString()));
+    }
+
+    /** Ticks the app wrote in their notes (or found nothing left to tick). */
+    @PluginMethod
+    public void cochesEcrites(PluginCall call) {
+        try {
+            TachesWidget.cochesEcrites(getContext(), new JSONArray(call.getString("coches", "[]")));
+            call.resolve();
+        } catch (JSONException e) {
+            call.reject("Invalid ticks");
         }
     }
 

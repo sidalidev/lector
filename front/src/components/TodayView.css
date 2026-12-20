@@ -157,6 +157,7 @@
 }
 
 .task-card {
+  scroll-margin-top: 16px;
   min-width: 0;
   padding: 6px 0 8px;
   border-radius: var(--radius-card);

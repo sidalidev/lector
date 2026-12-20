@@ -120,6 +120,12 @@ final class Fond {
         return Coffre.appareil(c);
     }
 
+    /** Ticks made on the widget, to write in their notes. */
+    @JavascriptInterface
+    public String coches() {
+        return TachesWidget.coches(c).toString();
+    }
+
     @JavascriptInterface
     public void fini(String json) {
         principal.post(() -> {
@@ -137,7 +143,11 @@ final class Fond {
                         Rappels.programmer(c, "cloud://", l);
                         JSONArray w = r.optJSONArray("widget");
                         if (w != null) TachesWidget.enregistrer(c, w);
+                        JSONArray g = r.optJSONArray("listes");
+                        if (g != null) TachesWidget.enregistrerGroupes(c, g);
                     }
+                    // After the new lists: the ticked rows are gone from them already.
+                    TachesWidget.cochesEcrites(c, r.optJSONArray("coches"));
                 } else {
                     Log.i(TAG, code + " " + r.optString("detail"));
                 }

@@ -375,6 +375,11 @@ body.is-resizing-sidebar * {
   left: 24px;
 }
 
+/* Une tâche en cours de frappe sur la page Tasks : le clavier a toute la place. */
+.app:has(.task-card-add input:focus) .mobile-fab {
+  display: none;
+}
+
 .mobile-fab-center {
   left: calc(50% - 27px);
   transform: translateX(-50%);

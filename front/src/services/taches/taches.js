@@ -202,14 +202,16 @@ export const LISTE_ANCIENNE_MS = 60 * 24 * 3600 * 1000
  * - la note Inbox, toujours, en premier (chemin null tant qu'elle n'a pas de
  *   tâche) : celle du chemin `inbox` s'il est donné (racine du vault), sinon
  *   la note nommée Inbox la plus proche de la racine ;
- * - `vides` : les listes créées sur cet appareil qui n'ont pas encore de tâche.
+ * - `vides` : les listes créées sur cet appareil qui n'ont pas encore de tâche ;
+ * - `garder` : les listes qui gardent leur carte même finies (celle qu'on vient
+ *   de demander pour y ajouter une ligne).
  * `ouvertes` et `faites` (cochées aujourd'hui, pour pouvoir les décocher) sont
  * dans l'ordre de la note. `dates` : dernier changement de chaque note (ms),
  * quand il est connu ; `ancienne` marque une liste qui n'a pas bougé depuis
  * 60 jours. Tri : Inbox, les listes vivantes de la plus récente à la plus
  * vieille (par nom sans date), puis les anciennes.
  */
-export function vueListes(taches, { autres = {}, vides = [], inbox: cheminInbox = null, dates = {}, maintenant = Date.now() } = {}) {
+export function vueListes(taches, { autres = {}, vides = [], garder = [], inbox: cheminInbox = null, dates = {}, maintenant = Date.now() } = {}) {
   const aujourdhui = jourLocal(maintenant)
   const parNote = new Map()
   for (const t of taches) {
@@ -229,8 +231,9 @@ export function vueListes(taches, { autres = {}, vides = [], inbox: cheminInbox 
     liste.sort((a, b) => a.ligne - b.ligne)
     const ouvertes = liste.filter((t) => !t.fait)
     const faites = liste.filter((t) => t.fait && t.faitLe === aujourdhui)
-    // Une liste finie (tout coché avant aujourd'hui) n'a plus rien à montrer.
-    if (!boite && !ouvertes.length && !faites.length) continue
+    // Une liste finie (tout coché avant aujourd'hui) n'a plus rien à montrer,
+    // sauf celle qu'on vient de demander pour y ajouter une ligne.
+    if (!boite && !ouvertes.length && !faites.length && !garder.includes(chemin)) continue
     const date = typeof dates[chemin] === 'number' && Number.isFinite(dates[chemin]) ? dates[chemin] : null
     const carte = {
       chemin,
@@ -389,6 +392,24 @@ export function tachesWidget(taches, maintenant = Date.now(), max = 60) {
       || (a.ligne - b.ligne))
     .slice(0, max)
     .map((t) => ({ titre: t.texte, note: nomDeNote(t.chemin), chemin: t.chemin, ligne: t.ligne, brut: t.brut, jour: t.jour, heure: t.heure }))
+}
+
+/**
+ * Listes proposées au widget Android (TachesWidget.java), qui en affiche une
+ * au choix : l'Inbox puis chaque liste de la page Tasks, avec ses tâches
+ * ouvertes dans l'ordre de la note.
+ * [{ cle, nom, taches: [{ titre, chemin, ligne, brut, jour, heure }] }]
+ * `cle` : le chemin de la note (celui de l'Inbox même avant sa création).
+ */
+export function listesWidget(taches, { autres = {}, dates = {}, inbox = null, maintenant = Date.now(), maxListes = 30, maxTaches = 40 } = {}) {
+  return vueListes(taches, { autres, dates, inbox, maintenant })
+    .slice(0, maxListes)
+    .map((c) => ({
+      cle: c.chemin || inbox || 'inbox',
+      nom: c.nom,
+      taches: c.ouvertes.slice(0, maxTaches)
+        .map((t) => ({ titre: t.texte, chemin: t.chemin, ligne: t.ligne, brut: t.brut, jour: t.jour, heure: t.heure })),
+    }))
 }
 
 /** Nom affiché d'une note : dernier segment du chemin, sans .md. */
