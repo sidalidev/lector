@@ -141,8 +141,13 @@ test('Electron : création, export sous verrou, rejoindre, synchro, renouvelleme
   assert.equal(serveur.etat.journal.length, avant)
 
   // --- B rejoint : mots invalides, mots d'une autre chaîne, puis les bons ---
+  // La somme de contrôle fait 4 bits : un mot changé au hasard passe une fois sur 16.
+  const { crypto: motsDe } = await chargerChaine()
   const faux = [...ex.mots]
-  faux[11] = faux[11] === 'abandon' ? 'ability' : 'abandon'
+  for (const mot of ['abandon', 'ability', 'able', 'about', 'above', 'absent']) {
+    faux[11] = mot
+    if (mot !== ex.mots[11] && await motsDe.fromWords(faux).then(() => false, (e) => /contrôle/.test(e.message))) break
+  }
   assert.equal((await B.chaine.rejoindre(faux.join(' '))).code, 'CHECKSUM')
   assert.equal((await B.chaine.rejoindre('abandon '.repeat(11) + 'about')).code, 'CHAIN_UNKNOWN')
   assert.equal(B.creds.chainSecret, undefined, 'rien n\'est gardé')
