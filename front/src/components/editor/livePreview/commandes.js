@@ -71,3 +71,85 @@ export function entourer(state, marque) {
     }
   }), { userEvent: 'input.format', scrollIntoView: true })
 }
+
+// --- Barre d'écriture du téléphone (au-dessus du clavier) ---
+
+/**
+ * Gras ou italique depuis la barre. Comme `entourer`, sauf à la fin d'un
+ * passage déjà marqué (**mot|**) : le curseur en sort, et la suite s'écrit
+ * normalement.
+ */
+export function basculerMarque(state, marque) {
+  const { from, empty } = state.selection.main
+  const n = marque.length
+  if (empty && state.sliceDoc(from, from + n) === marque && state.sliceDoc(from - n, from) !== marque) {
+    const debut = state.sliceDoc(state.doc.lineAt(from).from, from)
+    if (debut.split(marque).length % 2 === 0) {
+      return state.update({ selection: EditorSelection.cursor(from + n), scrollIntoView: true, userEvent: 'select' })
+    }
+  }
+  return entourer(state, marque)
+}
+
+const TITRE = /^(\s{0,3})(#{1,6})\s+/
+const LISTE = /^(\s*)(?:[-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?/
+
+/** Les lignes touchées par la sélection. */
+function lignesSelection(state) {
+  const { from, to } = state.selection.main
+  const lignes = []
+  for (let n = state.doc.lineAt(from).number; n <= state.doc.lineAt(to).number; n++) lignes.push(state.doc.line(n))
+  return lignes
+}
+
+/** Remplace le début de chaque ligne ; le curseur reste derrière ce qui est ajouté. */
+function remplacerDebuts(state, prefixes) {
+  const changes = state.changes(prefixes.map(({ ligne, retirer, mettre }) => ({ from: ligne.from, to: ligne.from + retirer, insert: mettre })))
+  return state.update({ changes, selection: state.selection.map(changes, 1), userEvent: 'input.format', scrollIntoView: true })
+}
+
+/** Titre suivant sur les lignes de la sélection : texte, #, ##, ###, puis texte. */
+export function titreSuivant(state) {
+  const lignes = lignesSelection(state)
+  const m = TITRE.exec(lignes[0].text)
+  const niveau = m ? m[2].length : 0
+  const suivant = niveau >= 3 ? 0 : niveau + 1
+  return remplacerDebuts(state, lignes.map((ligne) => {
+    const titre = TITRE.exec(ligne.text)
+    const liste = titre ? null : LISTE.exec(ligne.text)
+    const retirer = titre ? titre[0].length : liste ? liste[0].length : 0
+    return { ligne, retirer, mettre: suivant ? `${'#'.repeat(suivant)} ` : '' }
+  }))
+}
+
+/** Liste à puces : ajoutée, ou retirée si toutes les lignes en ont déjà une. */
+export function basculerPuce(state) {
+  const lignes = lignesSelection(state)
+  const toutes = lignes.every((l) => { const m = LISTE.exec(l.text); return m && !m[2] })
+  return remplacerDebuts(state, lignes.map((ligne) => debutDeLigne(ligne, toutes ? '' : '- ')))
+}
+
+/** Cases à cocher : ajoutées, ou retirées si toutes les lignes en ont déjà une. */
+export function basculerACocher(state) {
+  const lignes = lignesSelection(state)
+  const toutes = lignes.every((l) => LISTE.exec(l.text)?.[2])
+  return remplacerDebuts(state, lignes.map((ligne) => debutDeLigne(ligne, toutes ? '' : '- [ ] ')))
+}
+
+/** Remplace la marque de titre ou de liste d'une ligne par `marque`, en gardant le retrait des listes. */
+function debutDeLigne(ligne, marque) {
+  const titre = TITRE.exec(ligne.text)
+  const liste = titre ? null : LISTE.exec(ligne.text)
+  const retrait = liste ? liste[1] : ''
+  return { ligne, retirer: titre ? titre[0].length : liste ? liste[0].length : 0, mettre: retrait + marque }
+}
+
+/** Lien : la sélection devient son texte et le curseur attend l'adresse ; sans sélection, il attend le texte. */
+export function insererLien(state) {
+  return state.update(state.changeByRange((r) => {
+    const texte = state.sliceDoc(r.from, r.to)
+    const insert = `[${texte}]()`
+    const curseur = r.from + (texte ? texte.length + 3 : 1)
+    return { changes: { from: r.from, to: r.to, insert }, range: EditorSelection.cursor(curseur) }
+  }), { userEvent: 'input.format', scrollIntoView: true })
+}

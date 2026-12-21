@@ -140,6 +140,13 @@ class FileSystemService {
     return false;
   }
 
+  /** Ouvre une note qui n'existe pas encore : son premier enregistrement la crée. */
+  ouvrirNouvelle(filePath, content = '') {
+    const data = { content, fileName: filePath.split('/').pop(), filePath, dirPath: filePath.startsWith('cloud://') ? 'cloud://' : '', type: 'markdown' };
+    this._emit('fileOpened', data);
+    return data;
+  }
+
   async openFileByPath(filePath) {
     await this.ensurePlatform();
     // Vault du navigateur (dossier privé ou dossier du disque choisi)
@@ -312,7 +319,8 @@ class FileSystemService {
     return [];
   }
 
-  async readFile(filePath) {
+  /** Texte d'une note. { base: false } : lecture pour l'affichage (recherche, aperçu), voir VaultWebChaine.lire. */
+  async readFile(filePath, { base = true } = {}) {
     await this.ensurePlatform();
     if (filePath?.startsWith('browser://')) {
       const bv = await import('./browserVault');
@@ -324,7 +332,7 @@ class FileSystemService {
       const chaine = await import('./chaineWeb');
       try {
         const vault = await chaine.vaultWebChaine();
-        return await vault.lireTexte(filePath.replace('cloud://', ''));
+        return await vault.lireTexte(filePath.replace('cloud://', ''), { base });
       } catch (err) {
         await chaine.traiterErreurChaine(err);
         return null;

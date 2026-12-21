@@ -29,8 +29,11 @@ export function allerAPosition(pos) { courant?.allerAPosition(pos) }
 /** Remplace le texte de la note (restauration d'une version). */
 export function remplacerTexte(texte) { courant?.remplacerTexte(texte) }
 
-/** Place le curseur à la fin de la note et donne le focus. */
-export function ecrireALaFin() { courant?.ecrireALaFin() }
+/** Place le curseur à la fin de la note et donne le focus. false : pas encore d'éditeur. */
+export function ecrireALaFin() { return courant?.ecrireALaFin() ?? false }
+
+/** Exécute fn(view) dans l'éditeur de la note ouverte (barre d'écriture du téléphone). */
+export function executer(fn) { return courant?.executer?.(fn) ?? false }
 
 /** Surligne les résultats d'une expression régulière. Renvoie leur nombre. */
 export function chercher(regex, options) { return courant?.chercher(regex, options) ?? 0 }

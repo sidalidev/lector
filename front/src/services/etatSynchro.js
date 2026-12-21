@@ -37,7 +37,10 @@ if (typeof window !== 'undefined') {
 const REFUS = new Set(['QUOTA_EXCEEDED', 'TOO_MANY_DOCS', 'DOC_TOO_LARGE'])
 
 /** Une écriture vers la chaîne : le point passe à « envoi » le temps qu'elle dure. */
+const enVol = new Set()
+
 export async function suivreEnvoi(promesse) {
+  enVol.add(promesse)
   publier({ envois: etat.envois + 1 })
   try {
     const r = await promesse
@@ -46,5 +49,13 @@ export async function suivreEnvoi(promesse) {
   } catch (err) {
     publier({ envois: Math.max(0, etat.envois - 1), erreur: REFUS.has(err?.code) ? messageChaine(err) : etat.erreur })
     throw err
+  } finally {
+    enVol.delete(promesse)
   }
+}
+
+/** Les envois commencés sont finis (ou `max` ms ont passé). */
+export function attendreEnvois(max = 5000) {
+  if (!enVol.size) return Promise.resolve()
+  return Promise.race([Promise.allSettled([...enVol]), new Promise((fini) => setTimeout(fini, max))])
 }

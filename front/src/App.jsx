@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore, lazy, Suspense } from 'react';
 import {
-  Folder, Sliders, List, X,
-  RefreshCw, Info, Share2, History, Plus, Search, Cloud, FolderInput, Ruler, Volume2, VolumeX, Printer, BookOpen,
+  Sliders, Trash2, X,
+  RefreshCw, Info, Share2, History, Search, Cloud, FolderInput, Ruler, Volume2, VolumeX, Printer, BookOpen,
   Home, PanelLeft, PanelRight, SquarePen } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import RightSidebar from './components/FloatingTOC';
@@ -19,7 +19,11 @@ import { haptique } from './services/haptique'
 import { sonsActifs, reglerSons, prechargerSons } from './services/sons'
 import { messageChaine } from './utils/messagesErreur'
 import { allerALigne, ecrireALaFin, remplacerTexte, toutAfficher, lireTexte } from './services/editeurCourant'
-import { lireRecents, noterOuverture, retirerRecent, viderRecents } from './services/recents'
+import { lireRecents, noterOuverture, renommerRecent, retirerRecent, viderRecents } from './services/recents'
+import { retourArriere, useRetour } from './services/retour'
+import { lireBrouillons } from './utils/brouillonsLocaux'
+import ListeNotes from './components/mobile/ListeNotes'
+import BarreNote from './components/mobile/BarreNote'
 import { abonnerArrivees, etatArrivees, suivreArrivees, arriveeOuverte, viderArrivees } from './services/arrivees'
 import { prechargerEditeur } from './services/prechargement'
 import './App.css';
@@ -44,6 +48,7 @@ const NewTask = lazy(() => import('./components/NewTask'));
 // Co-écriture : chargée à l'ouverture du panneau seulement (Yjs hors du paquet principal).
 const SharePanel = lazy(() => import('./components/collab/SharePanel'));
 const DemandeNotif = lazy(() => import('./components/DemandeNotif'));
+const BarreEcriture = lazy(() => import('./components/mobile/BarreEcriture'));
 const BandeauCle = lazy(() => import('./components/BandeauCle'));
 const Historique = lazy(() => import('./components/Historique'));
 // Navigateur : la clé de 12 mots tient lieu de compte (créer ou se connecter).
@@ -114,6 +119,7 @@ function App() {
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showGlobalSearch, setShowGlobalSearch] = useState(false);
+  const [requeteGlobale, setRequeteGlobale] = useState(''); // texte déjà tapé dans la liste du téléphone
   const [sidebarWidth, setSidebarWidth] = useState(() => storage.get('sidebarWidth', 220));
   const [rightSidebarWidth, setRightSidebarWidth] = useState(() => storage.get('rightSidebarWidth', 200));
   const [showRightSidebar, setShowRightSidebar] = useState(() => storage.get('showRightSidebar', true));
@@ -125,7 +131,8 @@ function App() {
 
   // Mobile detection
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
-  const [mobilePopover, setMobilePopover] = useState(null); // null | 'files' | 'tools' | 'info'
+  const [mobilePopover, setMobilePopover] = useState(null); // null | 'tools' | 'info'
+  const [noteActions, setNoteActions] = useState(null); // { path, nom } : feuille d'une note de la liste
   const [popoverClosing, setPopoverClosing] = useState(false);
   const [showSourcePicker, setShowSourcePicker] = useState(() => !localStorage.getItem(SOURCE_TYPE_KEY));
   const [updateReady, setUpdateReady] = useState(null); // version string or null
@@ -160,6 +167,8 @@ function App() {
   // Une note à l'écran (ni Tasks ni Recent) : ses actions s'affichent.
   const noteVisible = !!currentDoc && !showToday && !showRecent;
   const chemin = useMemo(() => cheminAffiche(currentDoc, rootDirPath), [currentDoc?.filePath, currentDoc?.fileName, rootDirPath]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Une nouvelle note prend le nom de sa première ligne en la quittant : d'ici là, c'est ce titre qu'on montre.
+  const provisoire = !!currentDoc?.filePath?.startsWith('cloud://') && lireBrouillons().includes(currentDoc.filePath);
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth <= 768);
@@ -168,32 +177,63 @@ function App() {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // On mobile with no doc, auto-open the files popover
-  // ... and close it once a doc opens by itself (last session, reminder tapped)
-  const popoverAuto = useRef(false);
+  // Téléphone : la liste des notes est l'écran de départ ; la note, Tasks et
+  // Recent glissent par-dessus. Une note à rouvrir au lancement se montre
+  // d'abord, sans passer par la liste.
+  const [surListe, setSurListe] = useState(() => {
+    try { return !JSON.parse(localStorage.getItem(SESSION_KEY) || 'null')?.filePath; } catch { return true; }
+  });
+  const surListeRef = useRef(surListe);
+  surListeRef.current = surListe && isMobile;
+  const [retourVue, setRetourVue] = useState(null); // 'tasks' | 'recent' : d'où la note a été ouverte
+  const prochainRetour = useRef(null);
+  const dejaOuvert = useRef(false);
   useEffect(() => {
-    if (isMobile && rootDirPath && !currentDoc && !showToday && !showRecent) {
-      popoverAuto.current = true;
-      setMobilePopover('files');
-    } else if (currentDoc && popoverAuto.current) {
-      popoverAuto.current = false;
-      setMobilePopover(null);
-    }
-  }, [isMobile, rootDirPath, currentDoc, showToday, showRecent]);
+    if (currentDoc || showToday || showRecent) { dejaOuvert.current = true; return undefined; }
+    if (!rootDirPath || surListe) return undefined;
+    // Rien d'ouvert : la liste. Au lancement, on laisse d'abord sa chance à la dernière note.
+    const minuteur = setTimeout(() => setSurListe(true), dejaOuvert.current ? 0 : 2500);
+    return () => clearTimeout(minuteur);
+  }, [currentDoc, showToday, showRecent, rootDirPath, surListe]);
 
+  const fermeturePopover = useRef(null);
   const closeMobilePopover = useCallback(() => {
     setPopoverClosing(true);
-    setTimeout(() => {
+    clearTimeout(fermeturePopover.current);
+    fermeturePopover.current = setTimeout(() => {
       setMobilePopover(null);
       setPopoverClosing(false);
-    }, 150);
+    }, 200);
   }, []);
+
+  // Le geste retour d'Android ferme ce qui est ouvert en dernier (services/retour.js) :
+  // une feuille, une fenêtre, la note vers la liste ou vers Tasks d'où elle vient.
+  useRetour(isMobile && !surListe && !!rootDirPath, () => {
+    document.activeElement?.blur?.();
+    setSurListe(true);
+  });
+  useRetour(isMobile && !surListe && !!retourVue, () => {
+    if (retourVue === 'tasks') openToday(); else openRecent();
+  });
+  useRetour(!!mobilePopover, closeMobilePopover);
+  useRetour(showSearch, () => setShowSearch(false));
+  useRetour(showCommandPalette, () => setShowCommandPalette(false));
+  useRetour(showGlobalSearch, () => setShowGlobalSearch(false));
+  useRetour(showHistory, () => setShowHistory(false));
+  useRetour(showShare, () => setShowShare(false));
+  useRetour(!!livret, () => setLivret(null));
+  useRetour(showAbout, () => setShowAbout(false));
+  useRetour(showCloudPanel, () => { setShowCloudPanel(false); setCloudPanelReason(null); });
+  useRetour(showNewTask, () => setShowNewTask(false));
+  useRetour(showNewFileDialog, () => setShowNewFileDialog(false));
+  useRetour(!!noteActions, () => setNoteActions(null));
 
   const toggleMobilePopover = useCallback((panel) => {
     haptic('light');
     if (mobilePopover === panel) {
       closeMobilePopover();
     } else {
+      clearTimeout(fermeturePopover.current);
       setPopoverClosing(false);
       setMobilePopover(panel);
     }
@@ -300,7 +340,7 @@ function App() {
               // La dernière note ouverte revient, comme sur le téléphone.
               try {
                 const session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-                if (session?.filePath?.startsWith('cloud://')) await fileSystem.openFileByPath(session.filePath);
+                if (session?.filePath?.startsWith('cloud://') && !(await fileSystem.openFileByPath(session.filePath))) setSurListe(true);
               } catch {}
               return;
             }
@@ -318,7 +358,7 @@ function App() {
 
         // Ordinateur et mobile : chargé à la demande, jamais dans le navigateur.
         const { restaurerSessionNative } = await import('./services/sessionNative');
-        await restaurerSessionNative({ setRootDirPath, setShowSourcePicker });
+        await restaurerSessionNative({ setRootDirPath, setShowSourcePicker, sansNote: () => setSurListe(true) });
       } catch { /* ignore */ }
     };
     restoreSession();
@@ -472,6 +512,10 @@ function App() {
   };
 
   // Menu shortcuts (route Cmd/Ctrl+P and Cmd/Ctrl+Shift+P from native menu: needed on Linux/Win)
+  const showTodayRef = useRef(showToday);
+  showTodayRef.current = showToday;
+  const showRecentRef = useRef(showRecent);
+  showRecentRef.current = showRecent;
   const currentDocRef = useRef(currentDoc);
   useEffect(() => { currentDocRef.current = currentDoc }, [currentDoc]);
   const nouvelleNoteRef = useRef(null); // handleQuickNote, pour ⌘N
@@ -518,6 +562,9 @@ function App() {
       setCurrentDoc(data);
       setShowToday(false);
       setShowRecent(false);
+      setSurListe(false);
+      setRetourVue(prochainRetour.current);
+      prochainRetour.current = null;
       addToHistory(data);
       if (data?.filePath) {
         setRecents(noterOuverture(data.filePath, data.fileName));
@@ -725,13 +772,18 @@ function App() {
 
   const ouvrirTache = useCallback(async ({ chemin, ligne, brut }) => {
     if (!chemin) return;
+    // Touchée sur la page Tasks : le retour y ramène.
+    const depuisTasks = showTodayRef.current;
     setShowToday(false);
     setMobilePopover(null);
     if (currentDocRef.current?.filePath === chemin) {
+      setSurListe(false);
+      setRetourVue(depuisTasks ? 'tasks' : null);
       setTimeout(() => allerALaTache({ ligne, brut }), 80);
       return;
     }
     ligneEnAttente.current = { chemin, ligne, brut };
+    prochainRetour.current = depuisTasks ? 'tasks' : null;
     await fileSystem.openFileByPath(chemin);
   }, [allerALaTache]);
 
@@ -745,10 +797,61 @@ function App() {
 
   useEffect(() => rappels.ecouterOuverture((o) => ouvrirTache(o)), [ouvrirTache]);
 
-  const afficherToast = useCallback((texte) => {
-    setToast(texte);
-    setTimeout(() => setToast(null), 2200);
+  const minuteurToast = useRef(null);
+  /** Message bref en bas, avec au besoin une action (« Undo »). */
+  const afficherToast = useCallback((texte, action = null, duree = 2200) => {
+    clearTimeout(minuteurToast.current);
+    setToast(action ? { texte, action } : texte);
+    minuteurToast.current = setTimeout(() => setToast(null), duree);
   }, []);
+
+  // Supprimer une note du casier : sa dernière version part d'abord, puis
+  // « Undo » la remet pendant quelques secondes. En ligne seulement.
+  const supprimerNote = useCallback(async (cheminNote) => {
+    const rel = cheminNote.replace(/^cloud:\/\//, '');
+    setNoteActions(null);
+    const ouverte = currentDocRef.current?.filePath === cheminNote;
+    if (ouverte && isMobile) {
+      setSurListe(true); // la note cachée s'enregistre tout de suite (DocumentView)
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    try {
+      const { vaultWebChaine } = await import('./services/chaineWeb');
+      const { attendreEnvois } = await import('./services/etatSynchro');
+      await attendreEnvois();
+      const vault = await vaultWebChaine();
+      let texte = null;
+      try {
+        texte = await vault.lireTexte(rel);
+        await vault.supprimer(rel);
+      } catch (err) {
+        if (err?.status !== 404 && err?.status !== 410) throw err; // jamais écrite, ou supprimée ailleurs
+      }
+      if (ouverte) {
+        setCurrentDoc(null);
+        try {
+          const session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+          if (session?.filePath === cheminNote) localStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, filePath: undefined }));
+        } catch { /* stockage indisponible */ }
+      }
+      haptique('confirm');
+      setRecents(retirerRecent(cheminNote));
+      setSidebarRefreshKey(k => k + 1);
+      afficherToast(t('note.deleted'), texte === null ? null : {
+        label: t('note.undo'),
+        faire: async () => {
+          try {
+            await vault.ecrire(rel, texte);
+            setSidebarRefreshKey(k => k + 1);
+          } catch (err) {
+            alert(messageChaine(err));
+          }
+        },
+      }, 6000);
+    } catch (err) {
+      alert(navigator.onLine === false ? t('note.deleteOffline') : messageChaine(err));
+    }
+  }, [afficherToast, isMobile]);
 
   const handleNewTask = useCallback(() => {
     const root = rootDirPathRef.current;
@@ -787,6 +890,8 @@ function App() {
   const openToday = useCallback(() => {
     setShowRecent(false);
     setShowToday(true);
+    setSurListe(false);
+    setRetourVue(null);
     setMobilePopover(null);
     if (rootDirPathRef.current) rappels.actualiser(rootDirPathRef.current);
   }, []);
@@ -795,13 +900,25 @@ function App() {
     setShowToday(false);
     setRecents(lireRecents());
     setShowRecent(true);
+    setSurListe(false);
+    setRetourVue(null);
     setMobilePopover(null);
   }, []);
 
   // Une note de l'historique : ouverte, ou retirée si elle n'existe plus.
-  const ouvrirRecent = useCallback(async (chemin) => {
+  // Une note touchée dans la liste du téléphone.
+  const ouvrirDepuisListe = useCallback(async (chemin) => {
     const r = await fileSystem.openFileByPath(chemin).catch(() => null);
-    if (r === null) setRecents(retirerRecent(chemin));
+    if (!r) setSidebarRefreshKey(k => k + 1); // supprimée ailleurs : la liste se relit
+  }, []);
+
+  const ouvrirRecent = useCallback(async (chemin) => {
+    prochainRetour.current = showRecentRef.current ? 'recent' : null;
+    const r = await fileSystem.openFileByPath(chemin).catch(() => null);
+    if (r === null) {
+      prochainRetour.current = null;
+      setRecents(retirerRecent(chemin));
+    }
   }, []);
 
   // Widget Tasks d'Android : « + » ouvre New task, ou la page Tasks sur la liste
@@ -883,20 +1000,39 @@ function App() {
     setShowNewFileDialog(true)
   }, [rootDirPath])
 
-  // Un geste, comme dans Bear : la note s'ouvre, son nom viendra de sa première ligne.
+  // Le curseur à la fin de la note dès que l'éditeur la montre, clavier ouvert sur le téléphone.
+  const ecrireDansLaNote = useCallback((texte, essai = 0) => {
+    // Tant que la page n'est pas à l'écran (le téléphone glisse de la liste), le focus est refusé.
+    if (lireTexte() === texte && ecrireALaFin() && document.activeElement?.closest?.('.cm-content')) {
+      rappels.montrerClavier();
+      return;
+    }
+    if (essai < 60) setTimeout(() => ecrireDansLaNote(texte, essai + 1), 30);
+  }, []);
+
+  // Un geste, comme dans Bear : la note s'ouvre tout de suite, elle est créée
+  // par sa première ligne, qui lui donne aussi son nom. `dossier` : celui de la
+  // liste du téléphone.
   const creationRef = useRef(false);
-  const handleQuickNote = useCallback(async () => {
+  const handleQuickNote = useCallback(async (dossier) => {
     if (rootDirPathRef.current !== 'cloud://') { handleNewFile(); return; }
     if (creationRef.current) return;
     creationRef.current = true;
     haptique('confirm', 'note');
     setMobilePopover(null);
-    setShowToday(false);
     try {
       const { nouveauBrouillon } = await import('./services/brouillons');
-      await fileSystem.openFileByPath(await nouveauBrouillon(t('note.untitled')));
-      setSidebarRefreshKey(k => k + 1);
-      setTimeout(() => ecrireALaFin(), 400);
+      const chemin = await nouveauBrouillon(t('note.untitled'), typeof dossier === 'string' ? dossier : null);
+      fileSystem.ouvrirNouvelle(chemin, '# ');
+      ecrireDansLaNote('# ');
+      // Dans la liste des notes dès qu'elle existe.
+      const creee = (e) => {
+        if (e.detail?.chemin !== chemin) return;
+        window.removeEventListener('lector-chaine-ecrite', creee);
+        setTimeout(() => setSidebarRefreshKey(k => k + 1), 800);
+      };
+      window.addEventListener('lector-chaine-ecrite', creee);
+      setTimeout(() => window.removeEventListener('lector-chaine-ecrite', creee), 10 * 60 * 1000);
     } catch (err) {
       if (err?.code) alert(messageChaine(err));
       console.error('[Lector] New note:', err);
@@ -906,23 +1042,55 @@ function App() {
   }, [handleNewFile]);
   nouvelleNoteRef.current = handleQuickNote;
 
+  // Téléphone : la nouvelle note qu'on vient de quitter, dans la liste tout de suite.
+  const [nouvelleEcrite, setNouvelleEcrite] = useState(null);
+  useEffect(() => {
+    const cheminNote = currentDocRef.current?.filePath;
+    if (!isMobile || !surListe || !cheminNote || !lireBrouillons().includes(cheminNote)) { setNouvelleEcrite(null); return; }
+    const texte = lireTexte();
+    if (!texte.replace(/^#+\s*/, '').trim()) { setNouvelleEcrite(null); return; }
+    import('./services/apercus').then(({ poserApercu }) => { poserApercu(cheminNote, texte); setNouvelleEcrite(cheminNote); });
+  }, [surListe, isMobile]);
+
   // Note quittée (et enregistrée) : les notes provisoires prennent leur nom.
+  // Sur le téléphone, revenir à la liste, c'est la quitter.
+  const quittee = isMobile && surListe;
   useEffect(() => {
     if (rootDirPath !== 'cloud://') return undefined;
     const minuteur = setTimeout(async () => {
       try {
         const { rangerBrouillons } = await import('./services/brouillons');
-        const faits = await rangerBrouillons(currentDocRef.current?.filePath);
+        const faits = await rangerBrouillons(quittee ? null : currentDocRef.current?.filePath, {
+          texteDe: (chemin) => (currentDocRef.current?.filePath === chemin ? lireTexte() : null),
+          estOuverte: (chemin) => !surListeRef.current && currentDocRef.current?.filePath === chemin,
+        });
         if (!faits.length) return;
         const noms = new Map(faits.map(f => [f.de, f.vers]));
+        for (const f of faits) {
+          if (f.vers) renommerRecent(f.de, f.vers); else retirerRecent(f.de);
+        }
+        setRecents(lireRecents());
+        // Le prochain démarrage rouvre la note sous son nouveau nom.
+        try {
+          const session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+          if (session?.filePath && noms.has(session.filePath)) {
+            localStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, filePath: noms.get(session.filePath) || undefined }));
+          }
+        } catch { /* stockage indisponible */ }
+        // La note affichée (sous la liste) suit son nouveau nom ; vide, elle se ferme.
+        setCurrentDoc(d => {
+          if (!d || !noms.has(d.filePath)) return d;
+          const vers = noms.get(d.filePath);
+          return vers ? { ...d, filePath: vers, fileName: vers.split('/').pop(), content: lireTexte() || d.content } : null;
+        });
         setHistory(h => h.filter(d => noms.get(d?.filePath) !== null).map(d => noms.has(d?.filePath)
           ? { ...d, filePath: noms.get(d.filePath), fileName: noms.get(d.filePath).split('/').pop() } : d));
         setHistoryIndex(i => Math.max(0, i - faits.filter(f => f.vers === null).length));
         setSidebarRefreshKey(k => k + 1);
       } catch { /* réseau : au prochain passage */ }
-    }, 2500);
+    }, quittee ? 700 : 2500);
     return () => clearTimeout(minuteur);
-  }, [rootDirPath, currentDoc?.filePath]);
+  }, [rootDirPath, currentDoc?.filePath, quittee]);
 
   const handleImport = useCallback(async () => {
     setMobilePopover(null);
@@ -962,7 +1130,7 @@ function App() {
         await fileSystem.openFileByPath(uri)
         // Refresh la sidebar + curseur dans la nouvelle note
         setSidebarRefreshKey(k => k + 1)
-        setTimeout(() => ecrireALaFin(), 400)
+        ecrireDansLaNote(initialContent)
       }
     } catch (err) {
       // Casier plein, trop de documents : le dire plutôt que d'échouer en silence.
@@ -1045,7 +1213,7 @@ function App() {
                     <span className="titlebar-sep" aria-hidden="true">›</span>
                   </>
                 )}
-                <span className="titlebar-nom">{chemin.nom}</span>
+                <span className="titlebar-nom">{provisoire ? docInfo.headers[0]?.text || t('note.new') : chemin.nom}</span>
               </>
             ) : 'Lector'}
           </div>
@@ -1157,7 +1325,8 @@ function App() {
         <Suspense fallback={null}>
           <GlobalSearch
             rootDirPath={rootDirPath || currentDoc?.dirPath}
-            onClose={() => setShowGlobalSearch(false)}
+            onClose={() => { setShowGlobalSearch(false); setRequeteGlobale(''); }}
+            requete={requeteGlobale}
             onOpenFile={async (filePath) => {
               await fileSystem.openFileByPath(filePath);
             }}
@@ -1219,8 +1388,37 @@ function App() {
           )}
         </div>
 
+        {/* Téléphone : la liste des notes, sous la note qui glisse par-dessus */}
+        {isMobile && rootDirPath && (
+          <ListeNotes
+            rootDirPath={rootDirPath}
+            currentFilePath={currentDoc?.filePath}
+            nouvelle={nouvelleEcrite}
+            refreshKey={sidebarRefreshKey}
+            visible={surListe}
+            onOuvrirNote={ouvrirDepuisListe}
+            onOpenToday={openToday}
+            todayCount={todayCount}
+            onOpenRecent={openRecent}
+            recentCount={arrivees.length}
+            onNouvelleNote={handleQuickNote}
+            onOutils={() => toggleMobilePopover('tools')}
+            onRechercherPartout={(q) => { setRequeteGlobale(q); setShowGlobalSearch(true); }}
+            onActions={rootDirPath === 'cloud://' ? (note) => { haptic('light'); setNoteActions(note); } : null}
+          />
+        )}
+
         {/* Document with integrated mind map */}
-        <div className="content-area">
+        <div className={`content-area${isMobile && rootDirPath ? ` mobile-page${surListe ? ' cachee' : ''}` : ''}`} inert={!!(isMobile && rootDirPath && surListe)}>
+          {isMobile && rootDirPath && (
+            <BarreNote
+              retour={retourArriere}
+              nomRetour={retourVue === 'tasks' ? t('tasks.today') : retourVue === 'recent' ? t('recent.title') : t('app.files')}
+              onSommaire={noteVisible && docInfo.headers.length > 1 ? () => toggleMobilePopover('info') : null}
+              onNouvelleNote={() => handleQuickNote()}
+              onOutils={() => toggleMobilePopover('tools')}
+            />
+          )}
           {showRecent ? (
             <ErrorBoundary>
               <Suspense fallback={null}>
@@ -1258,6 +1456,7 @@ function App() {
                     onOpenLocalFile={handleOpenLocalFile}
                     onDocInfo={setDocInfo}
                     onContentChange={handleContentChange}
+                    cachee={isMobile && surListe}
                   />
                 </Suspense>
               </ErrorBoundary>
@@ -1267,6 +1466,7 @@ function App() {
           {showRuler && currentDoc && !showToday && (
             <Suspense fallback={null}><ReadingRuler /></Suspense>
           )}
+          {isMobile && noteVisible && <Suspense fallback={null}><BarreEcriture /></Suspense>}
 
         </div>
 
@@ -1381,7 +1581,12 @@ function App() {
           <NewTask onClose={() => setShowNewTask(false)} onAdd={handleAddTask} />
         </Suspense>
       )}
-      {toast && <div className="lector-toast" role="status">{toast}</div>}
+      {toast && (
+        <div className={`lector-toast${toast.action ? ' avec-action' : ''}`} role="status">
+          {toast.texte || toast}
+          {toast.action && <button onClick={() => { const { faire } = toast.action; setToast(null); faire(); }}>{toast.action.label}</button>}
+        </div>
+      )}
 
       {/* Mini dialog nouveau fichier */}
       {showNewFileDialog && (
@@ -1409,7 +1614,21 @@ function App() {
         </div>
       )}
 
-      {/* ====== FAB + POPOVER SYSTEM ====== */}
+      {/* Appui long sur une note de la liste du téléphone */}
+      {noteActions && (
+        <>
+          <div className="mobile-popover-backdrop" onClick={() => setNoteActions(null)} aria-hidden="true" />
+          <div className="mobile-popover feuille feuille-note" role="dialog" aria-label={noteActions.nom}>
+            <p className="feuille-note-nom">{noteActions.nom}</p>
+            <button className="feuille-ligne danger" onClick={() => supprimerNote(noteActions.path)}>
+              <Trash2 size={20} aria-hidden="true" />
+              {t('note.delete')}
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* ====== FEUILLES : Outils, Sommaire ====== */}
       <>
         {/* --- Backdrop --- */}
         {mobilePopover && (
@@ -1422,9 +1641,7 @@ function App() {
 
           {/* --- Popover panel : sur ordinateur, Outils descend de la barre de titre --- */}
           {mobilePopover && (
-            <div className={`mobile-popover ${!isMobile ? 'depuis-barre' : `from-${mobilePopover === 'files' ? 'left' : mobilePopover === 'info' ? 'right' : 'center'}`} ${popoverClosing ? 'closing' : ''}`}>
-              <div className="popover-arrow" />
-
+            <div className={`mobile-popover ${!isMobile ? 'depuis-barre' : 'feuille'} ${popoverClosing ? 'closing' : ''}`}>
               {/* Header: swipe-down to close */}
               <div
                 className="mobile-popover-header"
@@ -1453,7 +1670,7 @@ function App() {
                 }}
               >
                 <span className="mobile-popover-title">
-                  {mobilePopover === 'files' ? t('app.files') : mobilePopover === 'tools' ? t('app.tools') : t('app.contents')}
+                  {mobilePopover === 'tools' ? t('app.tools') : t('app.contents')}
                 </span>
                 <button className="mobile-popover-close" onClick={closeMobilePopover}>
                   <X size={14} />
@@ -1462,25 +1679,6 @@ function App() {
 
               {/* Content */}
               <div className="mobile-popover-content">
-                {/* FILES PANEL: with quick file search */}
-                {mobilePopover === 'files' && (
-                  <Sidebar
-                    dirPath={currentDoc?.dirPath}
-                    rootDirPath={rootDirPath}
-                    currentFilePath={currentDoc?.filePath}
-                    onFileSelected={() => closeMobilePopover()}
-                    onNewFile={handleQuickNote}
-                    refreshKey={sidebarRefreshKey}
-                    onOpenToday={openToday}
-                    onNewTask={handleNewTask}
-                    todayActive={showToday}
-                    todayCount={todayCount}
-                    onOpenRecent={openRecent}
-                    recentActive={showRecent}
-                    recentCount={arrivees.length}
-                  />
-                )}
-
                 {/* TOOLS PANEL */}
                 {mobilePopover === 'tools' && (
                   <div className="mobile-tools-grid">
@@ -1520,6 +1718,12 @@ function App() {
                         <span className="tool-label">{t('booklet.tool')}</span>
                       </button>
                     )}
+                    {noteVisible && rootDirPath === 'cloud://' && (
+                      <button className="mobile-tool-btn" onClick={() => { closeMobilePopover(); supprimerNote(currentDoc.filePath); }}>
+                        <span className="tool-icon"><Trash2 size={20} /></span>
+                        <span className="tool-label">{t('note.delete')}</span>
+                      </button>
+                    )}
                     {/* Un dossier choisi à la main seulement : avec la chaîne, l'entrée rouvre aussitôt les mêmes notes. */}
                     {rootDirPath && rootDirPath !== 'cloud://' && (
                       <button className="mobile-tool-btn" onClick={() => { closeMobilePopover(); handleReturnToSourcePicker(); }}>
@@ -1551,48 +1755,6 @@ function App() {
             </div>
           )}
 
-        {/* --- Téléphone : les boutons ronds du bas (sur ordinateur, tout est dans la barre de titre) --- */}
-        {isMobile && (
-          <>
-            <button
-              className={`mobile-fab mobile-fab-left ${mobilePopover === 'files' ? 'active' : ''}`}
-              onClick={() => toggleMobilePopover('files')}
-              aria-label={t('app.files')}
-              title={t('app.files')}
-            >
-              <Folder size={19} />
-            </button>
-
-            {rootDirPath === 'cloud://' && (
-              <button className="mobile-fab mobile-fab-new" onClick={handleQuickNote} aria-label={t('note.new')} title={t('note.new')} data-testid="nouvelle-note">
-                <Plus size={21} />
-              </button>
-            )}
-
-            {rootDirPath && (
-              <button
-                className={`mobile-fab mobile-fab-center ${rootDirPath !== 'cloud://' ? 'seul' : ''} ${mobilePopover === 'tools' ? 'active' : ''}`}
-                onClick={() => toggleMobilePopover('tools')}
-                aria-label={t('app.tools')}
-                title={t('app.tools')}
-                data-testid="outils"
-              >
-                <Sliders size={19} />
-              </button>
-            )}
-
-            {noteVisible && (
-              <button
-                className={`mobile-fab mobile-fab-right ${mobilePopover === 'info' ? 'active' : ''}`}
-                onClick={() => toggleMobilePopover('info')}
-                aria-label={t('app.contents')}
-                title={t('app.contents')}
-              >
-                <List size={19} />
-              </button>
-            )}
-          </>
-        )}
       </>
     </div>
     </Suspense>

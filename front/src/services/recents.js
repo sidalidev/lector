@@ -30,6 +30,12 @@ export function retirerRecent(filePath) {
   return ecrire(lireRecents().filter((r) => r.filePath !== filePath))
 }
 
+/** Une note a changé de nom : elle garde sa place dans la liste. */
+export function renommerRecent(de, vers) {
+  const nom = vers.split('/').pop()
+  return ecrire(lireRecents().filter((r) => r.filePath !== vers).map((r) => (r.filePath === de ? { ...r, filePath: vers, fileName: nom } : r)))
+}
+
 export function viderRecents() {
   try { localStorage.removeItem(CLE) } catch { /* rien à vider */ }
   return []

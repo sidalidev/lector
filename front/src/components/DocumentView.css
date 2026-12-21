@@ -51,7 +51,11 @@
 .doc-conflit .doc-conflit-fermer { background: none; padding: 4px 8px; color: var(--text-secondary); }
 
 /* L'éditeur grandit avec la note : c'est .document-view qui défile. */
+/* Sans flex: none, l'éditeur se réduit à la hauteur de l'écran et déborde :
+   CodeMirror croit alors la ligne écrite visible, et la page ne suit plus le
+   curseur quand on écrit en bas d'une longue note (téléphone surtout). */
 .document-view-edit .markdown-editor-container {
+  flex: none;
   display: block;
   overflow: visible;
   min-height: 100%;

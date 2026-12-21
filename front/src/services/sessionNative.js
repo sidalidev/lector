@@ -33,7 +33,7 @@ export async function restaurerChaineOrdinateur({ sourceChoisie, setRootDirPath,
 }
 
 /** Source choisie au premier lancement (iCloud, dossier Android, dossier ou fichier sur ordinateur). */
-export async function restaurerSessionNative({ setRootDirPath, setShowSourcePicker }) {
+export async function restaurerSessionNative({ setRootDirPath, setShowSourcePicker, sansNote = () => {} }) {
   const sourceType = localStorage.getItem(SOURCE_TYPE_KEY);
 
   // Téléphone avec une chaîne : toujours son vault, hors ligne compris, comme
@@ -48,7 +48,10 @@ export async function restaurerSessionNative({ setRootDirPath, setShowSourcePick
       setShowSourcePicker(false)
       // Lancée en touchant un rappel : c'est sa note qui s'ouvre.
       const { lanceParRappel } = await import('./rappels')
-      if (session?.filePath?.startsWith('cloud://') && !(await lanceParRappel())) await fileSystem.openFileByPath(session.filePath)
+      if (session?.filePath?.startsWith('cloud://') && !(await lanceParRappel())) {
+        // Renommée ou supprimée ailleurs : la liste des notes, tout de suite.
+        if (!(await fileSystem.openFileByPath(session.filePath))) sansNote()
+      }
       return
     }
     if (sourceType === 'cloud' || session?.rootDirPath?.startsWith('cloud://')) {

@@ -126,6 +126,14 @@ export function creerApi(view) {
       const fin = view.state.doc.length
       view.focus()
       view.dispatch({ selection: { anchor: fin }, scrollIntoView: true })
+      return true
+    },
+
+    /** Barre d'écriture du téléphone : une commande sur l'éditeur, qui garde le focus. */
+    executer(fn) {
+      if (view.state.readOnly) return false
+      fn(view)
+      return true
     },
 
     chercher(regex) {

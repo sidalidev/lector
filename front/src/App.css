@@ -331,103 +331,40 @@ body.is-resizing-sidebar * {
 /* ====================================== */
 
 /* --- FABs: visible on all screen sizes --- */
-.mobile-fab {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: fixed;
-  bottom: 24px;
-  width: 44px;
-  height: 44px;
-  border-radius: 22px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-secondary);
-  z-index: 500;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, transform var(--ressort-duree) var(--ressort), box-shadow 0.15s ease;
-  -webkit-tap-highlight-color: transparent;
-  box-shadow: var(--shadow-float);
-}
 
-.mobile-fab:hover {
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-}
 
-.mobile-fab:active {
-  /* Pressé dès la première image, relâché sur un ressort. */
-  transform: scale(0.94);
-  transition-duration: 0ms;
-}
 
-.mobile-fab.active {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: var(--accent);
-}
 
-.mobile-fab.active:hover {
-  background: var(--accent-hover);
-}
 
-.mobile-fab-left {
-  left: 24px;
-}
+
+
+
+
+
+
 
 /* Une tâche en cours de frappe sur la page Tasks : le clavier a toute la place. */
-.app:has(.task-card-add input:focus) .mobile-fab {
-  display: none;
-}
 
-.mobile-fab-center {
-  left: calc(50% - 27px);
-  transform: translateX(-50%);
-}
 
-.mobile-fab-center:hover {
-  transform: translateX(-50%) translateY(-2px);
-}
 
-.mobile-fab-center:active {
-  transform: translateX(-50%) scale(0.92);
-  transition-duration: 0ms;
-}
 
-.mobile-fab-center.active {
-  transform: translateX(-50%);
-}
 
-.mobile-fab-center.active:active {
-  transform: translateX(-50%) scale(0.92);
-  transition-duration: 0ms;
-}
 
-.mobile-fab-center.seul {
-  left: 50%;
-}
 
-.mobile-fab-new {
-  left: calc(50% + 27px);
-  transform: translateX(-50%);
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: var(--accent);
-}
 
-.mobile-fab-new:hover {
-  background: var(--accent-hover);
-  color: var(--on-accent);
-}
 
-.mobile-fab-new:active {
-  transform: translateX(-50%) scale(0.92);
-  transition-duration: 0ms;
-}
 
-.mobile-fab-right {
-  right: 24px;
-}
+
+
+
+
+
+
+
+
+
+
+
 
 /* --- Popover + Backdrop: visible on all screen sizes --- */
 .mobile-popover-backdrop {
@@ -480,9 +417,6 @@ body.is-resizing-sidebar * {
   animation: popoverRemonte 0.15s ease forwards;
 }
 
-.mobile-popover.depuis-barre .popover-arrow {
-  display: none;
-}
 
 .mobile-popover-backdrop.transparent {
   background: transparent;
@@ -498,6 +432,9 @@ body.is-resizing-sidebar * {
   from { opacity: 1; transform: scale(1) translateY(0); }
   to { opacity: 0; transform: scale(0.96) translateY(-4px); }
 }
+
+@keyframes feuilleMonte { from { transform: translateY(110%); } to { transform: none; } }
+@keyframes feuilleDescend { from { transform: none; } to { transform: translateY(110%); } }
 
 /* Popover animations (shared desktop + mobile) */
 @keyframes backdropIn {
@@ -583,33 +520,8 @@ body.is-resizing-sidebar * {
 }
 
 /* Arrow */
-.popover-arrow {
-  position: absolute;
-  bottom: -7px;
-  width: 16px;
-  height: 8px;
-  overflow: hidden;
-  z-index: 2;
-}
 
-.popover-arrow::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%) rotate(45deg);
-  width: 12px;
-  height: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  box-shadow: 3px 3px 8px rgba(var(--shadow-rgb), 0.05);
-}
 
-.mobile-popover.from-center .popover-arrow {
-  left: 50%;
-  transform: translateX(-50%);
-}
 
 /* Tools grid (shared) */
 .mobile-tools-grid {
@@ -708,6 +620,34 @@ body.is-resizing-sidebar * {
     overflow: hidden;
   }
 
+  /* ====== Téléphone : la liste des notes, et la note qui glisse par-dessus ====== */
+  .liste-notes {
+    transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0s;
+  }
+  .content-area.mobile-page {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: var(--bg-primary);
+    box-shadow: -10px 0 28px rgba(var(--shadow-rgb), 0.12);
+    transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0s;
+  }
+  .content-area.mobile-page.cachee {
+    transform: translate3d(100%, 0, 0);
+    visibility: hidden;
+    transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 280ms;
+  }
+  /* La liste s'efface un peu sous la note, comme une page qu'on recouvre. */
+  .main-content:has(.content-area.mobile-page:not(.cachee)) .liste-notes {
+    transform: translate3d(-22%, 0, 0);
+    visibility: hidden;
+    transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 320ms;
+  }
+  .mobile-page .today-inner { padding-top: 8px; }
+  /* La barre de la note a déjà fait de la place : le titre vient juste dessous. */
+  .mobile-page .document-view .cm-editor.cm-lp .cm-content { padding: 4px 20px calc(72px + env(safe-area-inset-bottom)); }
+  .mobile-page .document-view .cm-editor.cm-lp .cm-content > .cm-line:first-child { padding-top: 0; }
+
   /* ====== SIDEBAR: hidden by default, rendered in popover ====== */
   .sidebar-container {
     position: absolute;
@@ -777,12 +717,7 @@ body.is-resizing-sidebar * {
     display: none !important;
   }
 
-  /* ============================================ */
-  /* MOBILE OVERRIDES: touch + richer shadows     */
-  /* ============================================ */
-  .mobile-fab {
-    touch-action: manipulation;
-  }
+
 
   .mobile-popover-backdrop {
     inset: -50px;
@@ -816,38 +751,61 @@ body.is-resizing-sidebar * {
     touch-action: manipulation;
   }
 
-  /* Position variants: mobile only (files + info popovers) */
-  .mobile-popover.from-left {
-    left: 16px;
-    right: 16px;
-    max-width: calc(100vw - 32px);
-    transform-origin: bottom left;
-  }
-
-  .mobile-popover.from-left .popover-arrow {
-    left: 32px;
-  }
-
-  .mobile-popover.from-center {
-    left: 24px;
-    right: 24px;
-    max-width: calc(100vw - 48px);
+  /* Feuille du bas : Outils et Sommaire */
+  .mobile-popover.feuille {
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    max-height: 72vh;
+    border-radius: 26px;
     transform-origin: bottom center;
-    width: auto;
-    margin-left: 0;
+    animation: feuilleMonte 320ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  }
+  .mobile-popover.feuille.closing {
+    animation: feuilleDescend 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  }
+  .feuille-note { padding-bottom: 8px; }
+  .feuille-note-nom {
+    margin: 0;
+    padding: 22px 22px 8px;
+    font-size: 15px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .feuille-ligne {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 56px;
+    padding: 0 22px;
+    border: none;
+    background: none;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 17px;
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .feuille-ligne.danger { color: var(--danger, #B3261E); }
+  .feuille-ligne:active { background: rgba(var(--accent-rgb), 0.08); }
+  .mobile-popover.feuille::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--border);
   }
 
-  .mobile-popover.from-right {
-    left: 16px;
-    right: 16px;
-    max-width: calc(100vw - 32px);
-    transform-origin: bottom right;
-  }
 
-  .mobile-popover.from-right .popover-arrow {
-    right: 32px;
-    left: auto;
-  }
+
+
 
   /* ============================================ */
   /* POPOVER: Sidebar content overrides           */
@@ -882,12 +840,10 @@ body.is-resizing-sidebar * {
 /* ============================================ */
 @supports (padding-top: env(safe-area-inset-top)) {
   @media (max-width: 768px) {
-    .mobile-fab {
-      bottom: calc(24px + env(safe-area-inset-bottom));
-    }
+
 
     .mobile-popover {
-      bottom: calc(78px + env(safe-area-inset-bottom));
+      bottom: calc(12px + env(safe-area-inset-bottom));
     }
 
     /* Bottom fade adjusts for safe area */
@@ -908,7 +864,6 @@ body.is-resizing-sidebar * {
 
 /* Prevent text selection on interactive elements */
 button,
-.mobile-fab,
 .mobile-tool-btn,
 .mobile-popover-header,
 .mobile-popover-close,
@@ -918,8 +873,7 @@ button,
 }
 
 /* Prevent callout menus on long-press for buttons */
-button,
-.mobile-fab {
+button {
   -webkit-touch-callout: none;
 }
 
@@ -981,11 +935,10 @@ button,
     display: block !important;
   }
 
-  /* Hide all UI chrome */
+/* Hide all UI chrome */
   .titlebar,
   .sidebar-container,
   .right-sidebar-container,
-  .mobile-fab,
   .mobile-popover-backdrop,
   .mobile-popover,
   .command-palette-overlay,
@@ -1115,3 +1068,6 @@ button,
   cursor: not-allowed;
 }
 
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  .liste-notes, .content-area.mobile-page, .content-area.mobile-page.cachee { transition: none; }
+}

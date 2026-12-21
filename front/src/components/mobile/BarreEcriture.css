@@ -1,0 +1,46 @@
+.barre-ecriture {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 48px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border);
+}
+
+.barre-ecriture-boutons {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 4px;
+}
+.barre-ecriture-boutons::-webkit-scrollbar { display: none; }
+
+.barre-ecriture button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 40px;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--text-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.barre-ecriture button:active {
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent-text, var(--accent));
+}
+
+.barre-ecriture .barre-ecriture-fermer {
+  flex: 0 0 48px;
+  color: var(--text-muted);
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+}

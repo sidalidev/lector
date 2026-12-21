@@ -8,22 +8,34 @@
 import { vaultWebChaine } from './chaineWeb'
 import { partageDuFichier } from './collab/stockage.js'
 import { nomLibre, titreDe } from '../utils/nomsDeNotes.js'
+import { lireBrouillons, ecrireBrouillons, noterRenommage } from '../utils/brouillonsLocaux.js'
+import { attendreEnvois } from './etatSynchro'
 
-const CLE = 'lector-brouillons' // chemins provisoires (cloud://…)
 const PREFIXE = 'cloud://'
 
-const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)) || [] } catch { return [] } }
-const ecrire = (l) => { try { localStorage.setItem(CLE, JSON.stringify(l)) } catch { /* stockage indisponible */ } }
+const lire = lireBrouillons
+const ecrire = ecrireBrouillons
 const retirer = (c) => ecrire(lire().filter((x) => x !== c))
 
-/** Crée la note et renvoie son chemin. */
-export async function nouveauBrouillon(nom) {
+const vide = (texte) => !texte.replace(/^#+\s*/, '').trim()
+
+/** « 2026-12-21 14.32.05 » : un nom provisoire que rien d'autre ne porte. */
+const horodatage = (d = new Date()) => {
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}`
+}
+
+/**
+ * Prépare une note, à la racine ou dans `dossier` (cloud://…), et renvoie son
+ * chemin. Rien ne part : elle est créée dans le casier par son premier
+ * enregistrement, et une note restée vide n'existe jamais.
+ */
+export async function nouveauBrouillon(nom, dossier = null) {
   const vault = await vaultWebChaine()
-  const pris = new Set((await vault.lister()).map((d) => d.chemin.toLowerCase()))
-  const chemin = nomLibre(nom, pris)
-  // Absente de la liste toute fraîche : inutile de la redemander au relais.
+  const relatif = dossier?.startsWith(PREFIXE) ? dossier.slice(PREFIXE.length).replace(/^\/+|\/+$/g, '') : ''
+  const chemin = `${relatif ? `${relatif}/` : ''}${nom} ${horodatage()}.md`
+  // Nom que rien ne porte : inutile de demander au relais s'il existe.
   vault.connus.set(await vault.docIdDe(chemin), '')
-  await vault.ecrire(chemin, '# ')
   ecrire([...lire(), PREFIXE + chemin])
   return PREFIXE + chemin
 }
@@ -31,28 +43,38 @@ export async function nouveauBrouillon(nom) {
 /**
  * Range les notes provisoires, sauf celle qui est ouverte.
  * Renvoie [{ de, vers }] (vers = null : note vide retirée).
+ * `texteDe(chemin)` : le texte montré par l'éditeur, s'il en montre un : une
+ * note encore absente du casier mais écrite ici n'est jamais prise pour vide.
+ * `estOuverte(chemin)` : rouverte entre-temps, elle attend qu'on la quitte.
  */
 let enCours = Promise.resolve()
-export function rangerBrouillons(ouverte) {
-  const passage = enCours.catch(() => {}).then(() => ranger(ouverte))
+export function rangerBrouillons(ouverte, { texteDe = () => null, estOuverte = () => false } = {}) {
+  const passage = enCours.catch(() => {}).then(() => ranger(ouverte, texteDe, estOuverte))
   enCours = passage
   return passage
 }
 
-async function ranger(ouverte) {
+async function ranger(ouverte, texteDe, estOuverte) {
   const faits = []
+  await attendreEnvois()
   const aFaire = lire().filter((c) => c !== ouverte)
   if (!aFaire.length || navigator.onLine === false) return faits
   const vault = await vaultWebChaine()
   const pris = new Set((await vault.lister()).map((d) => d.chemin.toLowerCase()))
   if (vault.depuisCopie) return faits
   for (const de of aFaire) {
+    if (estOuverte(de)) continue
     const chemin = de.slice(PREFIXE.length)
-    // Supprimée ailleurs, ou partagée (le partage suit son chemin) : elle garde son nom.
-    if (!pris.has(chemin.toLowerCase()) || await partageDuFichier(de).catch(() => null)) { retirer(de); continue }
+    // Jamais écrite (quittée vide), ou supprimée ailleurs : rien à ranger.
+    if (!pris.has(chemin.toLowerCase())) {
+      if (vide(texteDe(de) || '')) { retirer(de); faits.push({ de, vers: null }) }
+      continue
+    }
+    // Partagée : le partage suit son chemin, elle garde son nom.
+    if (await partageDuFichier(de).catch(() => null)) { retirer(de); continue }
     if (await vault.attente.lire(await vault.docIdDe(chemin))) continue // pas encore envoyée
     const texte = await vault.lireTexte(chemin)
-    if (!texte.replace(/^#+\s*/, '').trim()) {
+    if (vide(texte)) {
       await vault.supprimer(chemin)
       retirer(de)
       faits.push({ de, vers: null })
@@ -60,11 +82,14 @@ async function ranger(ouverte) {
     }
     const titre = titreDe(texte)
     if (!titre) { retirer(de); continue }
-    const vers = nomLibre(titre, pris)
+    // Elle reste dans le dossier où elle est née.
+    const dossier = chemin.includes('/') ? chemin.slice(0, chemin.lastIndexOf('/') + 1) : ''
+    const vers = nomLibre(dossier + titre, pris)
     const docId = await vault.docIdDe(vers)
     vault.connus.set(docId, '')
     const r = await vault.ecrire(vers, texte)
     if (r?.enAttente) { await vault.attente.oublier(docId); vault.connus.delete(docId); vault.clairs.delete(docId); return faits }
+    noterRenommage(de, PREFIXE + vers)
     retirer(de)
     pris.add(vers.toLowerCase())
     // Modifiée ailleurs pendant ce temps (412) : les deux restent.

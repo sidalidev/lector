@@ -24,7 +24,7 @@ const role = (nom) => {
 }
 
 /** Le texte d'une note, vide si elle ne se lit pas. */
-export const lireNote = (chemin) => fileSystem.readFile(chemin).then((t) => String(t || '').replace(/^\uFEFF/, ''), () => '')
+export const lireNote = (chemin) => fileSystem.readFile(chemin, { base: false }).then((t) => String(t || '').replace(/^\uFEFF/, ''), () => '')
 
 /**
  * Dossier qui contient la note : { chemin, nom, chemins, noms, couverture, dos },
@@ -61,7 +61,7 @@ export async function dossierDeLaNote(filePath, rootDirPath) {
 
 /** Le texte des notes, à la suite : chaque note commence par son titre 1, sinon par son nom. */
 export async function texteDuDossier({ chemins, noms }) {
-  const textes = await Promise.all(chemins.map((c) => fileSystem.readFile(c).catch(() => null)))
+  const textes = await Promise.all(chemins.map((c) => fileSystem.readFile(c, { base: false }).catch(() => null)))
   return textes
     .map((brut, i) => {
       const texte = String(brut || '').replace(/^﻿/, '')

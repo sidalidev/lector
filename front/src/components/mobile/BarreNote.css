@@ -1,0 +1,49 @@
+.barre-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  height: 48px;
+  padding: env(safe-area-inset-top) 8px 0 4px;
+  background: var(--bg-primary);
+}
+
+.barre-note button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-width: 44px;
+  border: none;
+  border-radius: 14px;
+  background: none;
+  color: var(--accent-text, var(--accent));
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+.barre-note button:active {
+  background: rgba(var(--accent-rgb), 0.1);
+  transform: scale(0.96);
+  transition-duration: 0ms;
+}
+
+.barre-note-retour {
+  gap: 2px;
+  padding: 0 10px 0 2px;
+  max-width: 55vw;
+  font-size: 17px !important;
+}
+
+.barre-note-retour span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barre-note-actions {
+  display: flex;
+  gap: 2px;
+}

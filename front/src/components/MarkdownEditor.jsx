@@ -58,6 +58,14 @@ function MarkdownEditor({ content, onChange, autoFocus = false, extensions = nul
         Prec.high(keymap.of(markdownKeymap)),
         pasteURLAsLink,
         EditorView.lineWrapping,
+        // Au doigt, le clavier aide comme dans toute app de notes : majuscule en
+        // début de phrase et correction (CodeMirror coupe les deux). Pas de
+        // soulignés rouges : les notes mêlent les langues et les noms propres.
+        ...(typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+          ? [EditorView.contentAttributes.of({ autocapitalize: 'sentences', autocorrect: 'on' })]
+          : []),
+        // La ligne écrite ne colle ni à la barre d'écriture ni au bord de l'écran.
+        ...(principal ? [EditorView.scrollMargins.of(() => ({ top: 16, bottom: 28 }))] : []),
         keymap.of([
           ...defaultKeymap.filter(k => k.key !== 'Mod-f' && k.key !== 'Mod-h'),
           ...(partage ? [] : historyKeymap),

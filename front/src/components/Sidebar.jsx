@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect, useCallback, useRef, memo } from 'react';
 import { Folder, FolderOpen, FileText, Copy, Search, Plus, CalendarCheck, ListPlus, History, SquarePen } from 'lucide-react';
+import { avecBrouillons } from '../utils/brouillonsLocaux.js';
 import fileSystem from '../services/fileSystem';
 import { trouverNotes } from '../utils/trouverNotes';
 import { t } from '../services/i18n'
@@ -205,7 +206,8 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewF
   // Une note se trouve par son nom ou par celui d'un de ses dossiers.
   const quickSearchResults = useMemo(() => trouverNotes(flatFiles, quickSearchQuery), [quickSearchQuery, flatFiles]);
 
-  const sortedFiles = useMemo(() => trier(files), [files]);
+  // Une nouvelle note se montre dès qu'elle s'ouvre, avant d'exister dans le casier.
+  const sortedFiles = useMemo(() => trier(avecBrouillons(files, currentFilePath, t('note.new'))), [files, currentFilePath]);
 
   const openFile = useCallback(async (filePath) => {
     await fileSystem.openFileByPath(filePath);

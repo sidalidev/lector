@@ -18,8 +18,8 @@ function flattenTree(items, list = []) {
   return list;
 }
 
-function GlobalSearch({ rootDirPath, onClose, onOpenFile }) {
-  const [query, setQuery] = useState('');
+function GlobalSearch({ rootDirPath, onClose, onOpenFile, requete = '' }) {
+  const [query, setQuery] = useState(requete);
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [fileCount, setFileCount] = useState(0);
@@ -61,7 +61,7 @@ function GlobalSearch({ rootDirPath, onClose, onOpenFile }) {
         for (const file of files) {
           if (abortRef.current) return;
           try {
-            const content = await fileSystem.readFile(file.path);
+            const content = await fileSystem.readFile(file.path, { base: false });
             if (!content || abortRef.current) continue;
             const lines = content.split('\n');
             const matches = [];

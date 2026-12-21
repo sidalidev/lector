@@ -701,6 +701,24 @@ test("vault web : arbre déchiffré, lecture en cache, écriture avec If-Match e
   assert.equal(A.vault.chemins().includes("Nouveau.md"), false);
 });
 
+test("vault web : une lecture pour l'affichage ne devient pas la base des écritures de la note ouverte", async () => {
+  const { serveur, A, S } = await casierNeuf(FICHIERS_A);
+  const cles = await preparer(S);
+  const web = new VaultWebChaine({ client: clientDe(cles, { serverUrl: URL_SERVEUR, fetch: serveur.fetch }), cles });
+  await web.lister();
+  await web.lireTexte("Pro/Notes.md"); // la note s'ouvre
+  A.vault.writeClear("Pro/Notes.md", Buffer.from("écrit sur le Mac"));
+  await A.sync();
+  web.oublierVersion((await web.lister()).find((d) => d.chemin === "Pro/Notes.md").docId); // le flux l'annonce
+  assert.equal(await web.lireTexte("Pro/Notes.md", { base: false }), "écrit sur le Mac", "la page Tasks lit la dernière version");
+  await assert.rejects(web.ecrire("Pro/Notes.md", "tapé d'après l'ancienne version"), (e) => e.status === 412, "la modification du Mac n'est pas écrasée");
+  // Sans base connue, la première lecture d'affichage en sert.
+  await web.lireTexte("Local seul.md", { base: false });
+  await web.ecrire("Local seul.md", "écrit d'ici");
+  await A.sync();
+  assert.equal(A.vault.texte("Local seul.md"), "écrit d'ici");
+});
+
 test("nom de copie de conflit", () => {
   const d = new Date("2026-10-19T08:30:00Z");
   assert.equal(nomDeConflit("Pro/Notes.md", d), "Pro/Notes (conflict 2026-10-19-08-30).md");

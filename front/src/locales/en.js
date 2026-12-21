@@ -16,6 +16,27 @@ const en = {
   'app.contentsKey': 'Contents ({key})',
   'app.newNoteKey': 'New note ({key})',
 
+  // Téléphone : la liste des notes et la barre d'écriture
+  'liste.yesterday': 'Yesterday',
+  'liste.clearSearch': 'Clear',
+  'liste.searchInside': 'Search inside all notes for “{q}”',
+  'liste.none': 'No notes yet',
+  'liste.backTo': 'Back to {name}',
+  'note.delete': 'Delete note',
+  'note.deleted': 'Note deleted',
+  'note.undo': 'Undo',
+  'note.deleteOffline': 'You are offline. Try again once you are back online.',
+  'ecriture.bar': 'Formatting',
+  'ecriture.heading': 'Heading',
+  'ecriture.bold': 'Bold',
+  'ecriture.italic': 'Italic',
+  'ecriture.todo': 'Checkbox',
+  'ecriture.bullets': 'Bullet list',
+  'ecriture.link': 'Link',
+  'ecriture.undo': 'Undo',
+  'ecriture.redo': 'Redo',
+  'ecriture.hide': 'Hide keyboard',
+
   // Sidebar
   'sidebar.panel': 'Side panel',
   'sidebar.searchFile': 'Find a note',
@@ -417,7 +438,7 @@ const en = {
 
   // Document de bienvenue (iOS, premier lancement)
   'welcome.fileName': 'Welcome to Lector',
-  'welcome.content': '# Welcome to Lector\n\nThis is a note. Tap anywhere and write: it is saved and synced by itself, end-to-end encrypted.\n\n- **New note** starts a note, named after its first line\n- **Tools** imports your old Markdown files\n- **Offline** works too: everything leaves when the network is back\n- [ ] Tap this box to check it\n\n## Reminders\n\nGive a task a date, and Lector reminds you:\n\n```\n- [ ] Call the bank ⏰ 2027-03-02 14:30\n- [ ] Pay rent 📅 2027-03-05\n```\n\n**Tasks**, at the top of your notes, gathers your reminders and your lists.\n',
+  'welcome.content': '# Welcome to Lector\n\nThis is a note. Tap anywhere and write: it is saved and synced by itself, end-to-end encrypted.\n\n- **New note** (the pencil) starts a note, named after its first line\n- **Tools** (⋯ on the phone) imports your old Markdown files\n- **Offline** works too: everything leaves when the network is back\n- [ ] Tap this box to check it\n\n## Reminders\n\nGive a task a date, and Lector reminds you:\n\n```\n- [ ] Call the bank ⏰ 2027-03-02 14:30\n- [ ] Pay rent 📅 2027-03-05\n```\n\n**Tasks**, at the top of your notes, gathers your reminders and your lists.\n',
 
   // Zone: Tasks and reminders
   'tasks.today': 'Tasks',

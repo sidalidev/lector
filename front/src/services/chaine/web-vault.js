@@ -185,8 +185,13 @@ export class VaultWebChaine {
   /**
    * Contenu clair d'un document (octets). Sert le cache de la session quand le
    * dernier manifeste annonce le même bloc que celui déjà déchiffré.
+   *
+   * La version lue devient la base des écritures (If-Match), sauf avec
+   * { base: false } : une lecture pour l'affichage (tâches, aperçus). Sinon la
+   * note ouverte, écrite d'après une version plus ancienne, remplacerait en
+   * silence celle d'un autre appareil au lieu d'en faire une copie de conflit.
    */
-  async lire(chemin) {
+  async lire(chemin, { base = true } = {}) {
     const docId = await docIdAvec(this.cles, chemin);
     const enCache = this.clairs.get(docId);
     if (enCache && this.connus.get(docId) === enCache.sha256) return enCache.clair;
@@ -209,14 +214,15 @@ export class VaultWebChaine {
     }
     const clair = await dechiffrerContenuAvec(this.cles, docId, r.bloc);
     const sha256 = await sha256Hex(r.bloc);
-    this.lus.set(docId, sha256);
+    // Sans base connue, la première lecture en sert (la note n'est pas ouverte).
+    if (base || !this.lus.has(docId)) this.lus.set(docId, sha256);
     this.connus.set(docId, sha256);
     this.clairs.set(docId, { sha256, clair });
     return clair;
   }
 
-  async lireTexte(chemin) {
-    return new TextDecoder("utf-8").decode(await this.lire(chemin));
+  async lireTexte(chemin, options) {
+    return new TextDecoder("utf-8").decode(await this.lire(chemin, options));
   }
 
   /**

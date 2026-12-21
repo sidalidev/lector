@@ -5,6 +5,7 @@ import { allerALigne, allerAPosition, ligneEnHaut, titresDe } from '../services/
 import { noter } from '../services/historique';
 import { messageChaine } from '../utils/messagesErreur';
 import { partageDuFichier } from '../services/collab/stockage.js';
+import { cheminActuel } from '../utils/brouillonsLocaux';
 import './DocumentView.css';
 import { t } from '../services/i18n';
 
@@ -21,6 +22,7 @@ const DocumentView = memo(function DocumentView({
   onOpenLocalFile,
   onDocInfo,
   onContentChange,
+  cachee = false,
 }) {
   const internalRef = useRef(null);
 
@@ -94,7 +96,8 @@ const DocumentView = memo(function DocumentView({
     return () => {
       clearTimeout(minuteurRef.current);
       if (texteRef.current !== enregistreRef.current) {
-        enregistrer(filePath, texteRef.current, { propager: false });
+        // Renommée pendant qu'on y écrivait : les derniers mots suivent le nouveau nom.
+        enregistrer(cheminActuel(filePath), texteRef.current, { propager: false });
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -223,6 +226,13 @@ const DocumentView = memo(function DocumentView({
       document.removeEventListener('visibilitychange', cache);
     };
   }, [filePath, enregistrer]);
+
+  // Téléphone : de retour sur la liste, la note s'enregistre sans attendre.
+  useEffect(() => {
+    if (!cachee || texteRef.current === enregistreRef.current) return;
+    clearTimeout(minuteurRef.current);
+    enregistrer(filePath, texteRef.current);
+  }, [cachee]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- Sommaire ---
   const titres = useMemo(() => titresDe(content), [content]);

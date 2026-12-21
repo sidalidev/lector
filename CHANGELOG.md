@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4.5 (2026-12-21)
+
+- Phone, navigation: the list of notes is a screen of its own. Folders come first, then your notes, the latest on top, each with its first lines and its date. Touch a folder to go in, a note to open it: it slides over the list, and the arrow at the top or the back gesture goes back one step at a time (a sheet, a note, a folder, then the home screen). A note opened from Tasks or Recent goes back there. The round buttons that floated over the page are gone.
+- Phone, writing: a bar above the keyboard with heading, bold, italic, checkbox, bullets, link, undo, redo and a button to put the keyboard away. Bold or italic at the end of a marked word steps out of it.
+- Phone, writing: the page follows the cursor when you write at the bottom of a long note; the last lines used to go behind the keyboard. The keyboard capitalizes the start of a sentence and corrects as you type.
+- New note opens at once with the keyboard up, without waiting for the network. It is created with its first line, which names it as soon as you go back to the list; left empty, it never existed. On the phone it goes in the folder you are looking at.
+- Delete a note: touch and hold it in the list, or use the menu when it is open. Undo brings it back for a few seconds.
+- Fix: when another device changes the note you are typing in, both versions are kept again. A background refresh of Tasks could let yours replace the other one without a word.
+- Android: turning dark mode on or off while Lector is open updates the status bar too.
+
 ## 2.4.4 (2026-12-20)
 
 - Android widget: each Tasks widget shows what you choose when you add it, your reminders (Overdue, Today, Next 7 days), your Inbox or one of your lists. Change it later from the widget's settings button (touch and hold the widget). A list widget is titled with the list's name and shows its open tasks in the order of the note.

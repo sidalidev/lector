@@ -144,7 +144,7 @@ export async function collecterTaches(root) {
       let complet = true
       await enParallele(liste, async (d) => {
         try {
-          lire(await vault.lireTexte(d.chemin), `cloud://${d.chemin}`, Date.parse(d.mtime))
+          lire(await vault.lireTexte(d.chemin, { base: false }), `cloud://${d.chemin}`, Date.parse(d.mtime))
         } catch {
           complet = false
         }
