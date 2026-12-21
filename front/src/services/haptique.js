@@ -12,11 +12,12 @@ import { jouer } from './sons'
 
 /**
  * Retour d'une action : haptique (Android) et son, ensemble.
- * type : 'confirm' (cocher, ajouter) ou 'tick' (décocher).
- * son : 'coche', 'decoche', 'note' ; par défaut celui du type.
+ * type : 'confirm' (cocher, ajouter), 'tick' (décocher) ou 'seuil' (un geste
+ * passe le point où il agira). son : 'coche', 'decoche', 'note', ou null pour
+ * aucun ; par défaut celui du type.
  */
 export function haptique(type = 'confirm', son = type === 'tick' ? 'decoche' : 'coche') {
-  jouer(son)
+  if (son) jouer(son)
   try {
     if (window.Capacitor?.isNativePlatform?.() && window.Capacitor.getPlatform?.() === 'android') {
       if (!chargement) chargement = import('@capacitor/core').then(({ registerPlugin }) => { plugin = registerPlugin('Haptique') })

@@ -18,7 +18,7 @@ import { colorerNomsDansDom } from './notes.js'
 
 // --- Focus de l'éditeur, connu de l'état (sans focus : tout est rendu) ---
 const effetFocus = StateEffect.define()
-const champFocus = StateField.define({
+export const champFocus = StateField.define({
   create: () => false,
   update(v, tr) {
     for (const e of tr.effects) if (e.is(effetFocus)) v = e.value

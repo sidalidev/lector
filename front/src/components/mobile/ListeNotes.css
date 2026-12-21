@@ -126,6 +126,18 @@
 .liste-chevron { color: var(--text-muted); opacity: 0.6; flex-shrink: 0; }
 
 .liste-notes-groupe { border-top: 1px solid var(--border); }
+.liste-notes-groupe.suite { border-top: none; margin-top: 12px; }
+
+.liste-section {
+  margin: 0;
+  padding: 14px 20px 6px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+.liste-note-epingle { margin: 0 6px -1px 0; color: var(--accent); }
 
 .liste-note {
   display: block;

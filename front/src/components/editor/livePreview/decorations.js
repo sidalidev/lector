@@ -14,6 +14,7 @@
 import { Decoration, WidgetType } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
 import { classeNote, hauteurDuJeton, notesNommees } from './notes.js'
+import { plageEntete } from '../../../utils/entete.js'
 
 const CACHE = Decoration.mark({ class: 'cm-lp-cache' })
 const MARQUE = Decoration.mark({ class: 'cm-lp-marque' })
@@ -210,12 +211,15 @@ export function construireDecorations(state, plages, { focus = true, resoudreIma
   }
 
   const arbre = syntaxTree(state)
+  // Les propriétés de la note ne sont ni un filet ni un titre souligné (entete.js).
+  const finEntete = plageEntete(state)?.fin ?? 0
   for (const plage of plages) {
     arbre.iterate({
       from: plage.from,
       to: plage.to,
       enter: (n) => {
         // Un nœud à cheval sur deux plages n'est traité qu'une fois.
+        if (n.to <= finEntete && n.name !== 'Document') return false
         const cle = `${n.name}:${n.from}:${n.to}`
         if (vus.has(cle)) return
         vus.add(cle)

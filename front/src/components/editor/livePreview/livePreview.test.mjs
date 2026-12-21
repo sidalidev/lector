@@ -9,6 +9,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree } from "@codemirror/language";
 import { construireDecorations, lignesActives, CaseWidget } from "./decorations.js";
 import { basculerCase, entourer } from "./commandes.js";
+import { plageEntete } from "../../../utils/entete.js";
 
 const DOC = [
   "# Title",                      // 1
@@ -163,4 +164,19 @@ test("un bloc ```mermaid est repéré comme diagramme, un autre bloc de code non
   assert.equal(blocs.length, 1);
   assert.equal(blocs[0].type, "mermaid");
   assert.equal(blocs[0].texte, "graph TD\n  A --> B");
+});
+
+test("en-tête de la note : ni filet ni titre, et repliée hors du curseur", () => {
+  const doc = "---\npinned: true\n---\n# Title\nText";
+  const s = etat(doc, doc.length);
+  const p = plageEntete(s);
+  assert.deepEqual({ fin: p.fin, to: p.to, simple: p.simple }, { fin: 21, to: 20, simple: true });
+  const vues = [];
+  construireDecorations(s, [{ from: 0, to: s.doc.length }], { focus: false }).between(0, s.doc.length, (from, to, d) => {
+    vues.push([s.doc.lineAt(from).number, d.spec.class || d.spec.widget?.constructor.name]);
+  });
+  assert.deepEqual(vues.filter(([n]) => n <= 3), [], "les propriétés ne sont pas mises en forme");
+  assert.ok(vues.some(([n, c]) => n === 4 && /cm-lp-h1/.test(c || "")), "le titre l'est toujours");
+  assert.equal(plageEntete(etat("---\ntags: [a]\npinned: true\n---\nx", 0)).simple, false);
+  assert.equal(plageEntete(etat("---\n\nText", 0)), null, "un filet en haut n'est pas un en-tête");
 });

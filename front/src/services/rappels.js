@@ -15,6 +15,7 @@
 import fileSystem from './fileSystem'
 import { resumerNote, rappelsAProgrammer, rappelsNatifs, tachesWidget, listesWidget, basculerTache, jourLocal, ligneTache, ajouterAInbox, ajouterALaListe, fichierDeListe, nomDeNote } from './taches/taches.js'
 import { cheminDans } from '../utils/chemins'
+import { epingler } from '../utils/entete.js'
 
 const NOM_INBOX = 'Inbox.md'
 // Dossier des listes créées depuis la page Tasks (vault de la chaîne).
@@ -56,9 +57,10 @@ async function notifications() {
 // autres : pour chaque note qui a des tâches, son nombre de lignes de texte
 // (une note surtout faite de cases est une liste). dates : son dernier
 // changement (ms), quand le vault le donne. chemins : toutes les notes du
-// vault, ou null si la liste n'est pas connue.
+// vault, ou null si la liste n'est pas connue. epingles : les notes épinglées
+// (propriété `pinned` de leur en-tête), que la liste des notes montre en tête.
 
-let etat = { root: null, taches: [], autres: {}, dates: {}, chemins: null, pret: false, complet: true, maj: 0 }
+let etat = { root: null, taches: [], autres: {}, dates: {}, chemins: null, epingles: [], pret: false, complet: true, maj: 0 }
 const abonnes = new Set()
 
 export function etatTaches() { return etat }
@@ -69,6 +71,19 @@ export function abonner(fn) {
 function publier(partiel) {
   etat = { ...etat, ...partiel, maj: Date.now() }
   for (const fn of abonnes) { try { fn() } catch { /* abonné défaillant */ } }
+  if (partiel.epingles && etat.root) {
+    try { localStorage.setItem(CLE_EPINGLES, JSON.stringify({ root: etat.root, chemins: etat.epingles })) } catch { /* stockage plein */ }
+  }
+}
+
+// Les épinglées connues au dernier passage : la liste s'ouvre avec elles en
+// tête, sans attendre la relecture du vault.
+const CLE_EPINGLES = 'lector-epingles'
+function epinglesGardees(root) {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLE_EPINGLES) || 'null')
+    return v?.root === root && Array.isArray(v.chemins) ? v.chemins : []
+  } catch { return [] }
 }
 
 // --- Lecture des notes ---
@@ -100,21 +115,23 @@ async function enParallele(elements, fn) {
   await Promise.all(Array.from({ length: Math.min(PARALLELE, elements.length) }, travailleur))
 }
 
-const RIEN = { taches: [], autres: {}, dates: {}, chemins: null, complet: false }
+const RIEN = { taches: [], autres: {}, dates: {}, chemins: null, epingles: [], complet: false }
 
 /** Tâches et lignes de texte des notes lues, note après note. */
 function releve() {
   const taches = []
   const autres = {}
   const dates = {}
+  const epingles = []
   const lire = (contenu, chemin, date = null) => {
     const r = resumerNote(contenu, chemin)
+    if (r.epinglee) epingles.push(chemin)
     if (!r.taches.length) return
     taches.push(...r.taches)
     autres[chemin] = r.autres
     if (Number.isFinite(date)) dates[chemin] = date
   }
-  return { taches, autres, dates, lire }
+  return { taches, autres, dates, epingles, lire }
 }
 
 /**
@@ -128,9 +145,9 @@ export async function collecterTaches(root) {
   if (fileSystem.isElectron() && window.electron?.taches && !root.includes('://')) {
     const r = await window.electron.taches.collecter(root)
     if (!r?.ok) return RIEN
-    const { taches, autres, dates, lire } = releve()
+    const { taches, autres, dates, epingles, lire } = releve()
     for (const n of r.notes) lire(n.content, n.path)
-    return { taches, autres, dates, chemins: null, complet: r.complet !== false }
+    return { taches, autres, dates, epingles, chemins: null, complet: r.complet !== false }
   }
 
   // Vault de la chaîne (navigateur, téléphone) : lu sur le relais, déchiffré ici.
@@ -140,7 +157,7 @@ export async function collecterTaches(root) {
     try {
       const vault = await chaine.vaultWebChaine()
       const liste = (await vault.lister()).filter((d) => estMarkdown(d.chemin))
-      const { taches, autres, dates, lire } = releve()
+      const { taches, autres, dates, epingles, lire } = releve()
       let complet = true
       await enParallele(liste, async (d) => {
         try {
@@ -149,7 +166,7 @@ export async function collecterTaches(root) {
           complet = false
         }
       })
-      return { taches, autres, dates, chemins: liste.map((d) => `cloud://${d.chemin}`), complet }
+      return { taches, autres, dates, epingles, chemins: liste.map((d) => `cloud://${d.chemin}`), complet }
     } catch (err) {
       await chaine.traiterErreurChaine(err)
       return RIEN
@@ -157,14 +174,14 @@ export async function collecterTaches(root) {
   }
 
   const chemins = aplatir(await fileSystem.listDirectoryFiles(root))
-  const { taches, autres, dates, lire } = releve()
+  const { taches, autres, dates, epingles, lire } = releve()
   let complet = chemins.length > 0
   await enParallele(chemins, async (chemin) => {
     const contenu = await lireNote(chemin)
     if (typeof contenu !== 'string') { complet = false; return }
     lire(contenu, chemin)
   })
-  return { taches, autres, dates, chemins, complet }
+  return { taches, autres, dates, epingles, chemins, complet }
 }
 
 // --- Relecture (une à la fois) ---
@@ -181,13 +198,13 @@ export function actualiser(root) {
     return enCours
   }
   enCours = (async () => {
-    if (etat.root !== root) publier({ root, taches: [], autres: {}, dates: {}, chemins: null, pret: false })
+    if (etat.root !== root) publier({ root, taches: [], autres: {}, dates: {}, chemins: null, epingles: epinglesGardees(root), pret: false })
     try {
       // Cases cochées sur le widget que le passage de fond n'a pas encore écrites.
       const cochees = android() ? await ecrireCochesDuWidget(root) : []
-      const { taches, autres, dates, chemins, complet } = await collecterTaches(root)
+      const { taches, autres, dates, epingles, chemins, complet } = await collecterTaches(root)
       if (etat.root !== root) return
-      publier({ taches, autres, dates, chemins, pret: true, complet })
+      publier({ taches, autres, dates, chemins, epingles, pret: true, complet })
       if (complet) await (android() ? programmerAndroid(root, { taches, autres, dates }) : programmer(rappelsAProgrammer(taches, Date.now())))
       // Après les nouvelles listes du widget, où ces lignes ne sont déjà plus.
       if (complet && cochees.length) await (await moteurAndroid()).cochesEcrites({ coches: JSON.stringify(cochees) })
@@ -214,7 +231,7 @@ export function actualiserBientot(root, delai = 1500) {
 
 /** Oublie les tâches d'un vault fermé. */
 export function oublier() {
-  publier({ root: null, taches: [], autres: {}, dates: {}, chemins: null, pret: false, complet: true })
+  publier({ root: null, taches: [], autres: {}, dates: {}, chemins: null, epingles: [], pret: false, complet: true })
 }
 
 // --- Permissions ---
@@ -412,6 +429,18 @@ async function ecrireNote(chemin, contenu) {
  * le même chemin que l'éditeur. Renvoie { contenu, fait } ou null si la ligne
  * a changé entre-temps. Lève l'erreur d'écriture (casier plein, conflit...).
  */
+/** Épingle la note ou retire l'épingle ; renvoie son nouveau texte, ou null si elle est illisible. */
+export function epinglerNote(chemin, oui) {
+  return chacunSonTour(chemin, async () => {
+    const contenu = await lireNote(chemin)
+    if (typeof contenu !== 'string') return null
+    const nouveau = epingler(contenu, oui)
+    if (nouveau !== contenu) await ecrireNote(chemin, nouveau)
+    noteEcrite(chemin, nouveau)
+    return nouveau
+  })
+}
+
 export function basculerDansNote(tache) {
   return chacunSonTour(tache.chemin, async () => {
     const contenu = await lireNote(tache.chemin)
@@ -490,7 +519,9 @@ export function noteEcrite(chemin, contenu) {
     delete dates[chemin]
   }
   const chemins = etat.chemins && !etat.chemins.includes(chemin) ? [...etat.chemins, chemin] : etat.chemins
-  publier({ taches: [...etat.taches.filter((x) => x.chemin !== chemin), ...r.taches], autres, dates, chemins })
+  const autresEpingles = etat.epingles.filter((c) => c !== chemin)
+  const epingles = r.epinglee ? [...autresEpingles, chemin] : autresEpingles
+  publier({ taches: [...etat.taches.filter((x) => x.chemin !== chemin), ...r.taches], autres, dates, chemins, epingles })
 }
 
 /**

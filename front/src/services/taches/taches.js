@@ -11,6 +11,8 @@
 //
 // Module pur : ni DOM, ni réseau, ni fichier. Testé par taches.test.mjs.
 
+import { estEpinglee } from '../../utils/entete.js'
+
 /** Heure du rappel d'une échéance sans heure (📅). */
 export const HEURE_ECHEANCE = 9
 
@@ -131,10 +133,11 @@ export function analyserLigne(ligne) {
 const TITRE_OU_FILET = /^[ \t]*(?:#{1,6}(?:[ \t]|$)|(?:[-*_][ \t]*){3,}$)/
 
 /**
- * Une note vue par la page Tasks : { taches, autres }. `taches` : voir
- * analyserNote. `autres` : le nombre de lignes de texte qui ne sont pas des
- * tâches (lignes vides, titres, filets, en-tête YAML et bloc lector-generated
- * non comptés ; une ligne de code compte).
+ * Une note vue par la page Tasks : { taches, autres, epinglee }. `taches` :
+ * voir analyserNote. `autres` : le nombre de lignes de texte qui ne sont pas
+ * des tâches (lignes vides, titres, filets, en-tête YAML et bloc
+ * lector-generated non comptés ; une ligne de code compte). `epinglee` : la
+ * propriété `pinned` de son en-tête (utils/entete.js).
  */
 export function resumerNote(contenu, chemin = '') {
   const lignes = String(contenu ?? '').split('\n')
@@ -172,7 +175,7 @@ export function resumerNote(contenu, chemin = '') {
     if (t) taches.push({ chemin, ligne: i + 1, ...t })
     else if (ligne.trim() && !TITRE_OU_FILET.test(ligne)) autres++
   }
-  return { taches, autres }
+  return { taches, autres, epinglee: estEpinglee(contenu) }
 }
 
 /**

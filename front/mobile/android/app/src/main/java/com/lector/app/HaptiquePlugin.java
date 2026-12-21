@@ -36,6 +36,11 @@ public class HaptiquePlugin extends Plugin {
             int effet;
             if ("tick".equals(type)) {
                 effet = HapticFeedbackConstants.CLOCK_TICK;
+            } else if ("seuil".equals(type)) {
+                // A gesture passes the point where it will act.
+                effet = Build.VERSION.SDK_INT >= 34
+                    ? HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+                    : HapticFeedbackConstants.CLOCK_TICK;
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 effet = HapticFeedbackConstants.CONFIRM;
             } else {

@@ -399,3 +399,14 @@
     height: 44px;
   }
 }
+
+/* Les notes épinglées, au-dessus de l'arbre */
+.sidebar-epingles {
+  flex-shrink: 0;
+  max-height: 30%;
+  overflow-y: auto;
+  padding: 4px 8px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-epingles .file-tree-item.epingle { padding-left: 6px; }
+.sidebar-epingles .file-icon { color: var(--accent); }

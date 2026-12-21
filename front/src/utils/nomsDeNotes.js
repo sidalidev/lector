@@ -1,4 +1,5 @@
 // Noms de fichier des notes : d'après leur première ligne, sans doublon.
+import { sansEntete } from './entete.js'
 
 /** Premier chemin libre : « x.md », « x 2.md »… (`pris` : chemins en minuscules). */
 export function nomLibre(tige, pris) {
@@ -10,7 +11,7 @@ export function nomLibre(tige, pris) {
 
 /** Nom tiré de la première ligne écrite, sans syntaxe Markdown ; '' si rien d'utilisable. */
 export function titreDe(texte) {
-  for (const ligne of texte.split('\n')) {
+  for (const ligne of sansEntete(texte).split('\n')) {
     const t = ligne
       .replace(/^\s*(#{1,6}\s+|>\s*|[-*+]\s+(\[.\]\s+)?|\d+[.)]\s+)/, '')
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')

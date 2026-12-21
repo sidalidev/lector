@@ -434,7 +434,8 @@ body.is-resizing-sidebar * {
 }
 
 @keyframes feuilleMonte { from { transform: translateY(110%); } to { transform: none; } }
-@keyframes feuilleDescend { from { transform: none; } to { transform: translateY(110%); } }
+/* --debut-feuille : la position où le geste retour l'a laissée. */
+@keyframes feuilleDescend { from { transform: translateY(var(--debut-feuille, 0%)); } to { transform: translateY(110%); } }
 
 /* Popover animations (shared desktop + mobile) */
 @keyframes backdropIn {
@@ -647,6 +648,7 @@ body.is-resizing-sidebar * {
   /* La barre de la note a déjà fait de la place : le titre vient juste dessous. */
   .mobile-page .document-view .cm-editor.cm-lp .cm-content { padding: 4px 20px calc(72px + env(safe-area-inset-bottom)); }
   .mobile-page .document-view .cm-editor.cm-lp .cm-content > .cm-line:first-child { padding-top: 0; }
+  .mobile-page .document-view .cm-editor.cm-lp .cm-content > .cm-lp-proprietes:first-child + .cm-line { padding-top: 0; }
 
   /* ====== SIDEBAR: hidden by default, rendered in popover ====== */
   .sidebar-container {
@@ -1070,4 +1072,36 @@ button {
 
 @media (max-width: 768px) and (prefers-reduced-motion: reduce) {
   .liste-notes, .content-area.mobile-page, .content-area.mobile-page.cachee { transition: none; }
+}
+
+/* Message bref en bas, avec parfois une action (« Undo ») */
+.lector-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  z-index: 2100;
+  padding: 10px 18px;
+  border-radius: var(--radius-full);
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  font-size: 14px;
+  pointer-events: none;
+}
+.lector-toast.avec-action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 18px;
+  pointer-events: auto;
+}
+.lector-toast button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
 }

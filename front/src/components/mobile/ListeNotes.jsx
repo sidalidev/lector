@@ -1,11 +1,14 @@
 // L'écran des notes du téléphone, comme dans Bear : les dossiers puis les
 // notes, la plus récente en haut, avec leurs premières lignes. Toucher un
 // dossier y entre, toucher une note l'ouvre ; le geste retour remonte.
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarCheck, ChevronLeft, ChevronRight, Ellipsis, FileText, Folder, History, Search, SquarePen, X } from 'lucide-react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { CalendarCheck, ChevronLeft, ChevronRight, Ellipsis, FileText, Folder, History, Pin, PinOff, Search, SquarePen, Trash2, X } from 'lucide-react'
 import fileSystem from '../../services/fileSystem'
 import { lireApercu } from '../../services/apercus'
 import { empiler } from '../../services/retour'
+import { abonner, etatTaches } from '../../services/rappels'
+import Balayage from './Balayage'
+import { apercuDossier } from './apercusRetour'
 import { trouverNotes } from '../../utils/trouverNotes'
 import { avecBrouillons, lireBrouillons } from '../../utils/brouillonsLocaux.js'
 import { t } from '../../services/i18n'
@@ -43,6 +46,19 @@ const trouverDossier = (noeuds, chemin) => {
   return null
 }
 
+/** Toutes les notes, chacune avec le nom de ses dossiers (« Jardin / Potager »). */
+function toutesLesNotes(arbre) {
+  const plat = []
+  const marcher = (ns, chemins) => {
+    for (const n of ns) {
+      if (n.isDirectory) marcher(n.children || [], chemins ? `${chemins} / ${n.name}` : n.name)
+      else plat.push({ ...n, dossier: chemins })
+    }
+  }
+  marcher(arbre, '')
+  return plat
+}
+
 /** Dossiers par nom, puis notes de la plus récente à la plus ancienne. */
 function ranger(noeuds) {
   const parNom = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
@@ -52,7 +68,7 @@ function ranger(noeuds) {
   return { dossiers, notes }
 }
 
-const LigneNote = memo(function LigneNote({ note, active, provisoire, maintenant, dossier, onOuvrir, onActions }) {
+const LigneNote = memo(function LigneNote({ note, active, epinglee, provisoire, maintenant, dossier, onOuvrir, onActions, onEpingler, onSupprimer }) {
   const ref = useRef(null)
   const [apercu, setApercu] = useState(null)
   const date = instant(note)
@@ -70,15 +86,18 @@ const LigneNote = memo(function LigneNote({ note, active, provisoire, maintenant
     return () => { oeil.disconnect(); arret?.() }
   }, [note.path, note.mtime, provisoire])
 
-  return (
+  const ligne = (
     <button
       ref={ref}
       className={`liste-note${active ? ' active' : ''}`}
       onClick={() => onOuvrir(note.path)}
-      onContextMenu={onActions ? (e) => { e.preventDefault(); onActions({ path: note.path, nom: titre }) } : undefined}
+      onContextMenu={onActions ? (e) => { e.preventDefault(); onActions({ path: note.path, nom: titre, epinglee }) } : undefined}
       data-path={note.path}
     >
-      <span className="liste-note-titre">{titre}</span>
+      <span className="liste-note-titre">
+        {epinglee && <Pin size={14} className="liste-note-epingle" aria-label={t('note.pinnedLabel')} />}
+        {titre}
+      </span>
       <span className="liste-note-texte">{apercu?.texte || ' '}</span>
       <span className="liste-note-pied">
         {date !== null && quand(date, maintenant)}
@@ -86,9 +105,18 @@ const LigneNote = memo(function LigneNote({ note, active, provisoire, maintenant
       </span>
     </button>
   )
+  if (!onEpingler && !onSupprimer) return ligne
+  return (
+    <Balayage
+      droite={onEpingler && { icone: epinglee ? PinOff : Pin, texte: epinglee ? t('note.unpin') : t('note.pin'), faire: () => onEpingler(note.path) }}
+      gauche={onSupprimer && { icone: Trash2, texte: t('note.delete'), ton: 'danger', faire: () => onSupprimer(note.path), disparait: true }}
+    >
+      {ligne}
+    </Balayage>
+  )
 })
 
-export default function ListeNotes({ rootDirPath, currentFilePath, nouvelle = null, refreshKey = 0, visible, onOuvrirNote, onOpenToday, todayCount = 0, onOpenRecent, recentCount = 0, onNouvelleNote, onOutils, onRechercherPartout, onActions = null }) {
+export default function ListeNotes({ rootDirPath, currentFilePath, nouvelle = null, refreshKey = 0, visible, onOuvrirNote, onOpenToday, todayCount = 0, onOpenRecent, recentCount = 0, onNouvelleNote, onOutils, onRechercherPartout, onActions = null, onEpingler = null, onSupprimer = null }) {
   const [lu, setLu] = useState([])
   // Une note qu'on vient d'écrire se montre en tête avant d'être relue du casier.
   const arbre = useMemo(() => avecBrouillons(lu, nouvelle, t('note.new'), undefined, Date.now()), [lu, nouvelle])
@@ -149,7 +177,7 @@ export default function ListeNotes({ rootDirPath, currentFilePath, nouvelle = nu
   }, [arbre, chemin])
   useEffect(() => {
     if (!chemin) return undefined
-    return empiler(() => aller(parent, 'recule'))
+    return empiler(() => aller(parent, 'recule'), apercuDossier(() => defile.current?.querySelector('.liste-corps')))
   }, [chemin]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Chaque dossier garde son défilement ; un nouveau s'ouvre en haut.
@@ -158,17 +186,20 @@ export default function ListeNotes({ rootDirPath, currentFilePath, nouvelle = nu
   const contenu = chemin ? dossier?.children || [] : arbre
   const { dossiers, notes } = useMemo(() => ranger(contenu), [contenu])
 
-  const toutes = useMemo(() => {
-    const plat = []
-    const marcher = (ns, chemins) => {
-      for (const n of ns) {
-        if (n.isDirectory) marcher(n.children || [], chemins ? `${chemins} / ${n.name}` : n.name)
-        else plat.push({ ...n, dossier: chemins })
-      }
+  const toutes = useMemo(() => toutesLesNotes(arbre), [arbre])
+
+  // Les épinglées en tête : toutes à la racine (avec leur dossier), les siennes dans un dossier.
+  const { epingles } = useSyncExternalStore(abonner, etatTaches)
+  const { fixees, libres } = useMemo(() => {
+    const ici = new Set(epingles)
+    if (!ici.size) return { fixees: [], libres: notes }
+    const candidates = chemin ? notes : toutes
+    return {
+      fixees: ranger(candidates.filter((n) => ici.has(n.path))).notes,
+      libres: notes.filter((n) => !ici.has(n.path)),
     }
-    marcher(arbre, '')
-    return plat
-  }, [arbre])
+  }, [epingles, notes, toutes, chemin])
+
   const trouvees = useMemo(() => trouverNotes(toutes, requete, 40), [toutes, requete])
 
   const provisoires = useMemo(() => new Set(lireBrouillons()), [arbre, maintenant]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -178,10 +209,13 @@ export default function ListeNotes({ rootDirPath, currentFilePath, nouvelle = nu
       note={n}
       dossier={avecDossier ? n.dossier : null}
       provisoire={provisoires.has(n.path)}
+      epinglee={epingles.includes(n.path)}
       active={n.path === currentFilePath}
       maintenant={maintenant}
       onOuvrir={onOuvrirNote}
       onActions={onActions}
+      onEpingler={onEpingler}
+      onSupprimer={onSupprimer}
     />
   )
 
@@ -268,10 +302,17 @@ export default function ListeNotes({ rootDirPath, currentFilePath, nouvelle = nu
                 ))}
               </div>
             )}
-            {notes.length > 0 && (
-              <div className="liste-notes-groupe">
-                {notes.map((n) => ligne(n, false))}
-              </div>
+            {fixees.length > 0 && (
+              <section className="liste-notes-groupe" aria-label={t('liste.pinned')}>
+                <h2 className="liste-section">{t('liste.pinned')}</h2>
+                {fixees.map((n) => ligne(n, !chemin))}
+              </section>
+            )}
+            {libres.length > 0 && (
+              <section className={`liste-notes-groupe${fixees.length ? ' suite' : ''}`}>
+                {fixees.length > 0 && <h2 className="liste-section">{t('app.files')}</h2>}
+                {libres.map((n) => ligne(n, false))}
+              </section>
             )}
             {rien && (
               <p className="liste-vide"><FileText size={28} aria-hidden="true" />{t('liste.none')}</p>

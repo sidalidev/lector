@@ -1,0 +1,38 @@
+.balayage {
+  position: relative;
+  overflow: hidden;
+  /* Le doigt qui monte ou descend fait défiler ; de côté, il balaie la ligne. */
+  touch-action: pan-y;
+}
+
+.balayage-ligne {
+  position: relative;
+  background: var(--bg-primary);
+  will-change: transform;
+}
+
+.balayage-fond {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 24px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--on-accent);
+  background: rgba(var(--accent-rgb), 0.45);
+  transition: background-color 120ms ease;
+}
+.balayage-fond.droite { justify-content: flex-start; }
+/* L'icône au bord, d'où vient la ligne : à droite quand elle part vers la gauche. */
+.balayage-fond.gauche { flex-direction: row-reverse; }
+.balayage-fond svg { transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1); transform: scale(0.85); }
+.balayage.passe .balayage-fond { background: var(--accent); }
+.balayage.passe .balayage-fond svg { transform: scale(1.15); }
+.balayage-fond.danger { background: rgba(var(--danger-rgb), 0.5); color: var(--bg-primary); }
+.balayage.passe .balayage-fond.danger { background: rgb(var(--danger-rgb)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .balayage-fond svg { transition: none; }
+}

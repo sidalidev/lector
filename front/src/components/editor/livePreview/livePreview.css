@@ -523,3 +523,22 @@
   stroke-width: 4px;
   stroke-linejoin: round;
 }
+
+/* Propriétés de la note (en-tête YAML), repliées hors du curseur : entete.js */
+.cm-editor.cm-lp .cm-lp-proprietes.vide { height: 0; }
+.cm-editor.cm-lp .cm-lp-proprietes button {
+  margin: 0 0 6px;
+  padding: 2px 10px;
+  border: none;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cm-editor.cm-lp .cm-lp-entete-ligne {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  color: var(--text-muted);
+}

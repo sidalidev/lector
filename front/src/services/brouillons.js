@@ -8,6 +8,7 @@
 import { vaultWebChaine } from './chaineWeb'
 import { partageDuFichier } from './collab/stockage.js'
 import { nomLibre, titreDe } from '../utils/nomsDeNotes.js'
+import { sansEntete } from '../utils/entete.js'
 import { lireBrouillons, ecrireBrouillons, noterRenommage } from '../utils/brouillonsLocaux.js'
 import { attendreEnvois } from './etatSynchro'
 
@@ -17,7 +18,7 @@ const lire = lireBrouillons
 const ecrire = ecrireBrouillons
 const retirer = (c) => ecrire(lire().filter((x) => x !== c))
 
-const vide = (texte) => !texte.replace(/^#+\s*/, '').trim()
+const vide = (texte) => !sansEntete(texte).replace(/^#+\s*/, '').trim()
 
 /** « 2026-12-21 14.32.05 » : un nom provisoire que rien d'autre ne porte. */
 const horodatage = (d = new Date()) => {

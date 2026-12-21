@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useCallback, useRef, memo } from 'react';
-import { Folder, FolderOpen, FileText, Copy, Search, Plus, CalendarCheck, ListPlus, History, SquarePen } from 'lucide-react';
+import { Folder, FolderOpen, FileText, Copy, Search, Plus, CalendarCheck, ListPlus, History, SquarePen, Pin, PinOff } from 'lucide-react';
 import { avecBrouillons } from '../utils/brouillonsLocaux.js';
 import fileSystem from '../services/fileSystem';
 import { trouverNotes } from '../utils/trouverNotes';
@@ -72,7 +72,9 @@ const FileTreeItem = memo(function FileTreeItem({ item, depth, isExpanded, isAct
   );
 });
 
-function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewFile, refreshKey = 0, hidden = false, onOpenToday, onNewTask, todayActive = false, todayCount = 0, onOpenRecent, recentActive = false, recentCount = 0 }) {
+const SANS_EPINGLE = [];
+
+function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewFile, refreshKey = 0, hidden = false, onOpenToday, onNewTask, todayActive = false, todayCount = 0, onOpenRecent, recentActive = false, recentCount = 0, epingles = SANS_EPINGLE, onEpingler = null }) {
   const [files, setFiles] = useState([]);
   // Faux tant que la première liste n'est pas arrivée : on n'annonce pas
   // « aucune note » pendant qu'elles se chargent encore.
@@ -207,6 +209,12 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewF
   const quickSearchResults = useMemo(() => trouverNotes(flatFiles, quickSearchQuery), [quickSearchQuery, flatFiles]);
 
   // Une nouvelle note se montre dès qu'elle s'ouvre, avant d'exister dans le casier.
+  const notesEpinglees = useMemo(() => {
+    if (!epingles.length) return [];
+    const ensemble = new Set(epingles);
+    return flatFiles.filter((f) => ensemble.has(f.path)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }, [flatFiles, epingles]);
+
   const sortedFiles = useMemo(() => trier(avecBrouillons(files, currentFilePath, t('note.new'))), [files, currentFilePath]);
 
   const openFile = useCallback(async (filePath) => {
@@ -329,6 +337,24 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewF
         </div>
       )}
 
+      {/* Les épinglées, au-dessus de l'arbre et où qu'elles soient rangées */}
+      {notesEpinglees.length > 0 && (
+        <div className="sidebar-epingles" role="group" aria-label={t('liste.pinned')}>
+          {notesEpinglees.map((n) => (
+            <button
+              key={n.path}
+              className={`file-tree-item file epingle ${currentFilePath === n.path ? 'active' : ''}`}
+              onClick={() => openFile(n.path)}
+              onContextMenu={(e) => handleContextMenu(e, n.path)}
+              title={n.dossier || undefined}
+            >
+              <span className="file-icon"><Pin size={14} /></span>
+              <span className="file-name">{n.name.replace(/\.(md|markdown)$/i, '')}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <nav className="sidebar-nav file-explorer">
         {files.length === 0 && !charge ? (
           <div className="empty-files-attente" aria-busy="true" />
@@ -366,6 +392,15 @@ function Sidebar({ dirPath, rootDirPath, currentFilePath, onFileSelected, onNewF
             <Copy size={14} />
             {t('sidebar.copyPath')}
           </button>
+          {onEpingler && !contextMenu.isDirectory && (
+            <button
+              className="context-menu-item"
+              onClick={() => { onEpingler(contextMenu.path); setContextMenu(null); }}
+            >
+              {epingles.includes(contextMenu.path) ? <PinOff size={14} /> : <Pin size={14} />}
+              {epingles.includes(contextMenu.path) ? t('note.unpin') : t('note.pin')}
+            </button>
+          )}
         </div>
       )}
     </aside>

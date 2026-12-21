@@ -4,7 +4,7 @@
 const fs = require('fs')
 const path = require('path')
 
-const LECTOR_FORMATS_VERSION = '2.3.4'
+const LECTOR_FORMATS_VERSION = '2.3.5'
 const FILE_NAME = 'LECTOR-FORMATS.md'
 
 const TEMPLATE = `---
@@ -32,6 +32,7 @@ on the line you are writing.
 - Blockquotes \`>\` and horizontal rules \`---\`
 - Task lists \`- [ ]\` and \`- [x]\` with a checkbox
 - Reminders: end a task with \`⏰ 2027-03-02 14:30\` (date and time) or \`📅 2027-03-05\` (due that day, reminder at 9:00)
+- Pinned notes: \`pinned: true\` in the front matter (a \`---\` block at the very top) keeps a note at the top of the list, on every device; the editor hides the block
 - Lists: a note made mostly of checkboxes (at least as many tasks as lines of text, titles aside) shows up as a card in Tasks, next to Inbox.md
 - Tables (GFM), shown as a table until you click into them
 - Fenced code blocks, in a monospace font (no syntax colors)

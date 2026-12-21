@@ -1,6 +1,7 @@
 // Livret d'un dossier entier : les notes du dossier de la note ouverte, dans
 // l'ordre des noms (« 00 - Plan », « 01 - … »), chacune devenant un chapitre.
 import fileSystem from './fileSystem'
+import { sansEntete } from '../utils/entete'
 
 const estNote = (nom) => /\.(md|markdown)$/i.test(nom || '')
 const sansExtension = (nom) => String(nom || '').replace(/\.(md|markdown)$/i, '')
@@ -24,7 +25,7 @@ const role = (nom) => {
 }
 
 /** Le texte d'une note, vide si elle ne se lit pas. */
-export const lireNote = (chemin) => fileSystem.readFile(chemin, { base: false }).then((t) => String(t || '').replace(/^\uFEFF/, ''), () => '')
+export const lireNote = (chemin) => fileSystem.readFile(chemin, { base: false }).then((t) => sansEntete(String(t || '')).replace(/^\uFEFF/, ''), () => '')
 
 /**
  * Dossier qui contient la note : { chemin, nom, chemins, noms, couverture, dos },
@@ -61,7 +62,8 @@ export async function dossierDeLaNote(filePath, rootDirPath) {
 
 /** Le texte des notes, à la suite : chaque note commence par son titre 1, sinon par son nom. */
 export async function texteDuDossier({ chemins, noms }) {
-  const textes = await Promise.all(chemins.map((c) => fileSystem.readFile(c, { base: false }).catch(() => null)))
+  const textes = (await Promise.all(chemins.map((c) => fileSystem.readFile(c, { base: false }).catch(() => null))))
+    .map((texte) => (typeof texte === 'string' ? sansEntete(texte) : texte))
   return textes
     .map((brut, i) => {
       const texte = String(brut || '').replace(/^﻿/, '')

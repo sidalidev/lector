@@ -10,6 +10,7 @@ import { Prec } from '@codemirror/state'
 import { syntaxTree } from '@codemirror/language'
 import { construireDecorations, lignesActives, ADRESSE_OUVRABLE } from './decorations.js'
 import { blocsRendus } from './blocs.js'
+import { enteteRepliee } from './entete.js'
 import { optionsApercu } from './options.js'
 import { basculerCase, entourer } from './commandes.js'
 import './livePreview.css'
@@ -113,6 +114,7 @@ const raccourcis = Prec.high(keymap.of([
 export const modeEcriture = () => [
   apercu,
   blocsRendus(),
+  enteteRepliee(),
   raccourcis,
   // Chaque ligne prend le sens de son texte (arabe à droite, le reste à gauche).
   EditorView.perLineTextDirection.of(true),

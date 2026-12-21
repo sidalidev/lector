@@ -11,6 +11,7 @@ import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { modeEcriture, optionsApercu } from './editor/livePreview/index.js';
 import { surlignages, creerApi } from './editor/apiEditeur.js';
 import { inscrire, desinscrire } from '../services/editeurCourant.js';
+import { longueurEntete } from '../utils/entete.js';
 import './MarkdownEditor.css';
 
 // `extensions` : extensions CodeMirror en plus, fournies par l'appelant. Le
@@ -42,8 +43,11 @@ function MarkdownEditor({ content, onChange, autoFocus = false, extensions = nul
   useEffect(() => {
     if (!containerRef.current) return;
 
+    const texte = (typeof content === 'function' ? content() : content) || '';
     const state = EditorState.create({
-      doc: (typeof content === 'function' ? content() : content) || '',
+      doc: texte,
+      // Le curseur attend au début du texte, pas dans les propriétés de la note.
+      selection: { anchor: longueurEntete(texte) },
       extensions: [
         ...(extensions || []),
         ...(options ? [optionsApercu.of(options)] : []),

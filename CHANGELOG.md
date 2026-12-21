@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.6 (2026-12-21)
+
+- Pinned notes stay at the top of the list, on the phone and on the computer. Swipe a note to the right, touch and hold it, or use the menu when it is open; on the computer, right-click it in the list. The pin lives in the note itself (`pinned: true` in its front matter, hidden in the editor), so it follows the note to every device and survives a rename.
+- Phone: swipe a note in the list, to the right to pin it, to the left to delete it. A small tick tells you when letting go will act; let go before, and the note slides back. Delete still offers Undo.
+- Android 14 and later: the back gesture shows where it leads. The note follows your finger and uncovers the list, a sheet slides down, and going back before the end leaves everything in place.
+- A note's front matter (the `---` block at the very top) no longer shows as a line and a title: it folds away, or becomes a small Properties button when it holds more than a pin. Touch it to edit. It stays out of the booklet and the note's name too.
+
 ## 2.4.5 (2026-12-21)
 
 - Phone, navigation: the list of notes is a screen of its own. Folders come first, then your notes, the latest on top, each with its first lines and its date. Touch a folder to go in, a note to open it: it slides over the list, and the arrow at the top or the back gesture goes back one step at a time (a sheet, a note, a folder, then the home screen). A note opened from Tasks or Recent goes back there. The round buttons that floated over the page are gone.

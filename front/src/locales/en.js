@@ -16,6 +16,8 @@ const en = {
   'app.contentsKey': 'Contents ({key})',
   'app.newNoteKey': 'New note ({key})',
 
+  'editor.properties': 'Properties',
+
   // Téléphone : la liste des notes et la barre d'écriture
   'liste.yesterday': 'Yesterday',
   'liste.clearSearch': 'Clear',
@@ -25,6 +27,14 @@ const en = {
   'note.delete': 'Delete note',
   'note.deleted': 'Note deleted',
   'note.undo': 'Undo',
+  'note.pin': 'Pin',
+  'note.unpin': 'Unpin',
+  'note.pinNote': 'Pin note',
+  'note.unpinNote': 'Unpin note',
+  'note.pinnedLabel': 'Pinned',
+  'note.pinned': 'Pinned',
+  'note.unpinned': 'Unpinned',
+  'liste.pinned': 'Pinned',
   'note.deleteOffline': 'You are offline. Try again once you are back online.',
   'ecriture.bar': 'Formatting',
   'ecriture.heading': 'Heading',

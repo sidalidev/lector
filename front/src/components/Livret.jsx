@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, FileDown, Printer, X } from 'lucide-react'
 import { t } from '../services/i18n'
 import fileSystem from '../services/fileSystem'
 import { dossierDeLaNote, lireNote, texteDuDossier } from '../services/livretDossier'
+import { sansEntete } from '../utils/entete'
 import { rendre as rendreDiagramme, rendu as diagrammeRendu } from './editor/livePreview/diagramme'
 import { accordsHtml, estBlocAccords } from './editor/livePreview/accords'
 import { chargerPartitions, estBlocPartition, partitionHtml } from './editor/livePreview/partition'
@@ -60,7 +61,9 @@ const IMAGE_W = FLUX_W, IMAGE_H = 430
 // Le Markdown en HTML : rendu hors écran, de façon synchrone, puis relu.
 // Une image data: garde son adresse, comme dans l'éditeur.
 const adresse = (url, cle) => (cle === 'src' && /^data:image\//i.test(url) ? url : defaultUrlTransform(url))
-function enHtml(texte) {
+// Les propriétés de la note (en-tête YAML) ne sont pas dans le livre.
+function enHtml(brut) {
+  const texte = sansEntete(brut)
   const source = document.createElement('div')
   const racine = createRoot(source)
   flushSync(() => racine.render(<ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={adresse}>{texte}</ReactMarkdown>))

@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore, lazy, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, useSyncExternalStore, lazy, Suspense } from 'react';
 import {
-  Sliders, Trash2, X,
+  Pin, PinOff, Sliders, Trash2, X,
   RefreshCw, Info, Share2, History, Search, Cloud, FolderInput, Ruler, Volume2, VolumeX, Printer, BookOpen,
   Home, PanelLeft, PanelRight, SquarePen } from 'lucide-react';
 import Sidebar from './components/Sidebar';
@@ -22,6 +22,8 @@ import { allerALigne, ecrireALaFin, remplacerTexte, toutAfficher, lireTexte } fr
 import { lireRecents, noterOuverture, renommerRecent, retirerRecent, viderRecents } from './services/recents'
 import { retourArriere, useRetour } from './services/retour'
 import { lireBrouillons } from './utils/brouillonsLocaux'
+import { apercuFeuille, apercuPage, finirApercu } from './components/mobile/apercusRetour'
+import { epingler } from './utils/entete'
 import ListeNotes from './components/mobile/ListeNotes'
 import BarreNote from './components/mobile/BarreNote'
 import { abonnerArrivees, etatArrivees, suivreArrivees, arriveeOuverte, viderArrivees } from './services/arrivees'
@@ -93,6 +95,19 @@ const haptic = (style = 'light') => {
 };
 
 // --- Clés de session ---
+// Téléphone : la liste des notes, sous la note, et la feuille du bas (gestes de retour).
+const listeAlEcran = () => document.querySelector('.liste-notes');
+const feuilleOuverte = () => document.querySelector('.mobile-popover.feuille');
+const apercuDeFeuille = apercuFeuille(feuilleOuverte);
+/** La feuille se referme d'où le doigt l'a laissée (feuilleDescend). */
+function descendreFeuille() {
+  const feuille = feuilleOuverte();
+  if (!feuille) return;
+  feuille.classList.add('closing');
+  feuille.style.animation = '';
+  feuille.style.transform = '';
+}
+
 const SESSION_KEY = 'lector-last-session';
 const SOURCE_TYPE_KEY = 'lector-source-type';
 // Android : notes dans un dossier choisi avant la 2.3.0 (sinon, l'entrée sans dossier).
@@ -132,7 +147,11 @@ function App() {
   // Mobile detection
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
   const [mobilePopover, setMobilePopover] = useState(null); // null | 'tools' | 'info'
-  const [noteActions, setNoteActions] = useState(null); // { path, nom } : feuille d'une note de la liste
+  const [noteActions, setNoteActions] = useState(null); // { path, nom, epinglee } : feuille d'une note de la liste
+  const fermerActions = useCallback(() => {
+    descendreFeuille();
+    setTimeout(() => setNoteActions(null), 180);
+  }, []);
   const [popoverClosing, setPopoverClosing] = useState(false);
   const [showSourcePicker, setShowSourcePicker] = useState(() => !localStorage.getItem(SOURCE_TYPE_KEY));
   const [updateReady, setUpdateReady] = useState(null); // version string or null
@@ -160,6 +179,7 @@ function App() {
   const [demandeListe, setDemandeListe] = useState(0); // palette : « New list »
   const [toast, setToast] = useState(null);
   const etatTaches = useSyncExternalStore(rappels.abonner, rappels.etatTaches);
+  const epinglee = !!currentDoc?.filePath && etatTaches.epingles.includes(currentDoc.filePath);
   const todayCount = useMemo(() => {
     const v = vueAujourdhui(etatTaches.taches, Date.now());
     return v.enRetard.length + v.aujourdhui.filter(x => !x.fait).length;
@@ -185,6 +205,8 @@ function App() {
   });
   const surListeRef = useRef(surListe);
   surListeRef.current = surListe && isMobile;
+  // Sous la liste du téléphone, la dernière note reste montée : ses actions n'ont de sens qu'à l'écran.
+  const noteAffichee = noteVisible && !(isMobile && surListe);
   const [retourVue, setRetourVue] = useState(null); // 'tasks' | 'recent' : d'où la note a été ouverte
   const prochainRetour = useRef(null);
   const dejaOuvert = useRef(false);
@@ -198,6 +220,7 @@ function App() {
 
   const fermeturePopover = useRef(null);
   const closeMobilePopover = useCallback(() => {
+    descendreFeuille();
     setPopoverClosing(true);
     clearTimeout(fermeturePopover.current);
     fermeturePopover.current = setTimeout(() => {
@@ -208,14 +231,18 @@ function App() {
 
   // Le geste retour d'Android ferme ce qui est ouvert en dernier (services/retour.js) :
   // une feuille, une fenêtre, la note vers la liste ou vers Tasks d'où elle vient.
+  const pageRef = useRef(null);
+  const [apercuDeLaPage] = useState(() => apercuPage(() => pageRef.current, listeAlEcran));
   useRetour(isMobile && !surListe && !!rootDirPath, () => {
     document.activeElement?.blur?.();
     setSurListe(true);
-  });
+  }, apercuDeLaPage);
+  // La liste revient ou la page s'en va : l'animation continue d'où le doigt l'a laissée.
+  useLayoutEffect(() => { finirApercu(pageRef.current, listeAlEcran()); }, [surListe]);
   useRetour(isMobile && !surListe && !!retourVue, () => {
     if (retourVue === 'tasks') openToday(); else openRecent();
   });
-  useRetour(!!mobilePopover, closeMobilePopover);
+  useRetour(!!mobilePopover, closeMobilePopover, apercuDeFeuille);
   useRetour(showSearch, () => setShowSearch(false));
   useRetour(showCommandPalette, () => setShowCommandPalette(false));
   useRetour(showGlobalSearch, () => setShowGlobalSearch(false));
@@ -226,7 +253,7 @@ function App() {
   useRetour(showCloudPanel, () => { setShowCloudPanel(false); setCloudPanelReason(null); });
   useRetour(showNewTask, () => setShowNewTask(false));
   useRetour(showNewFileDialog, () => setShowNewFileDialog(false));
-  useRetour(!!noteActions, () => setNoteActions(null));
+  useRetour(!!noteActions, fermerActions, apercuDeFeuille);
 
   const toggleMobilePopover = useCallback((panel) => {
     haptic('light');
@@ -809,7 +836,6 @@ function App() {
   // « Undo » la remet pendant quelques secondes. En ligne seulement.
   const supprimerNote = useCallback(async (cheminNote) => {
     const rel = cheminNote.replace(/^cloud:\/\//, '');
-    setNoteActions(null);
     const ouverte = currentDocRef.current?.filePath === cheminNote;
     if (ouverte && isMobile) {
       setSurListe(true); // la note cachée s'enregistre tout de suite (DocumentView)
@@ -848,10 +874,32 @@ function App() {
           }
         },
       }, 6000);
+      return true;
     } catch (err) {
       alert(navigator.onLine === false ? t('note.deleteOffline') : messageChaine(err));
+      return false;
     }
   }, [afficherToast, isMobile]);
+
+  // Épingler : une propriété dans l'en-tête de la note (utils/entete.js), qui
+  // la suit donc sur tous les appareils. La note ouverte change dans l'éditeur.
+  const basculerEpingle = useCallback(async (cheminNote) => {
+    const oui = !rappels.etatTaches().epingles.includes(cheminNote);
+    haptique('confirm', oui ? 'coche' : 'decoche');
+    try {
+      if (currentDocRef.current?.filePath === cheminNote && lireTexte()) {
+        const nouveau = epingler(lireTexte(), oui);
+        remplacerTexte(nouveau);
+        rappels.noteEcrite(cheminNote, nouveau);
+      } else if (await rappels.epinglerNote(cheminNote, oui) === null) {
+        throw new Error('read failed');
+      }
+      rappels.actualiserBientot(rootDirPathRef.current);
+      afficherToast(oui ? t('note.pinned') : t('note.unpinned'));
+    } catch (err) {
+      alert(err?.code ? messageChaine(err) : t('tasks.writeFailed'));
+    }
+  }, [afficherToast]);
 
   const handleNewTask = useCallback(() => {
     const root = rootDirPathRef.current;
@@ -1357,6 +1405,8 @@ function App() {
                 onOpenRecent={openRecent}
                 recentActive={showRecent}
                 recentCount={arrivees.length}
+                epingles={etatTaches.epingles}
+                onEpingler={basculerEpingle}
               />
               <div
                 className="sidebar-resize-handle"
@@ -1405,11 +1455,13 @@ function App() {
             onOutils={() => toggleMobilePopover('tools')}
             onRechercherPartout={(q) => { setRequeteGlobale(q); setShowGlobalSearch(true); }}
             onActions={rootDirPath === 'cloud://' ? (note) => { haptic('light'); setNoteActions(note); } : null}
+            onEpingler={basculerEpingle}
+            onSupprimer={rootDirPath === 'cloud://' ? supprimerNote : null}
           />
         )}
 
         {/* Document with integrated mind map */}
-        <div className={`content-area${isMobile && rootDirPath ? ` mobile-page${surListe ? ' cachee' : ''}` : ''}`} inert={!!(isMobile && rootDirPath && surListe)}>
+        <div ref={pageRef} className={`content-area${isMobile && rootDirPath ? ` mobile-page${surListe ? ' cachee' : ''}` : ''}`} inert={!!(isMobile && rootDirPath && surListe)}>
           {isMobile && rootDirPath && (
             <BarreNote
               retour={retourArriere}
@@ -1617,10 +1669,14 @@ function App() {
       {/* Appui long sur une note de la liste du téléphone */}
       {noteActions && (
         <>
-          <div className="mobile-popover-backdrop" onClick={() => setNoteActions(null)} aria-hidden="true" />
+          <div className="mobile-popover-backdrop" onClick={fermerActions} aria-hidden="true" />
           <div className="mobile-popover feuille feuille-note" role="dialog" aria-label={noteActions.nom}>
             <p className="feuille-note-nom">{noteActions.nom}</p>
-            <button className="feuille-ligne danger" onClick={() => supprimerNote(noteActions.path)}>
+            <button className="feuille-ligne" onClick={() => { const { path } = noteActions; fermerActions(); basculerEpingle(path); }}>
+              {noteActions.epinglee ? <PinOff size={20} aria-hidden="true" /> : <Pin size={20} aria-hidden="true" />}
+              {noteActions.epinglee ? t('note.unpin') : t('note.pin')}
+            </button>
+            <button className="feuille-ligne danger" onClick={() => { const { path } = noteActions; fermerActions(); supprimerNote(path); }}>
               <Trash2 size={20} aria-hidden="true" />
               {t('note.delete')}
             </button>
@@ -1718,7 +1774,13 @@ function App() {
                         <span className="tool-label">{t('booklet.tool')}</span>
                       </button>
                     )}
-                    {noteVisible && rootDirPath === 'cloud://' && (
+                    {noteAffichee && (
+                      <button className="mobile-tool-btn" onClick={() => { closeMobilePopover(); basculerEpingle(currentDoc.filePath); }}>
+                        <span className="tool-icon">{epinglee ? <PinOff size={20} /> : <Pin size={20} />}</span>
+                        <span className="tool-label">{epinglee ? t('note.unpinNote') : t('note.pinNote')}</span>
+                      </button>
+                    )}
+                    {noteAffichee && rootDirPath === 'cloud://' && (
                       <button className="mobile-tool-btn" onClick={() => { closeMobilePopover(); supprimerNote(currentDoc.filePath); }}>
                         <span className="tool-icon"><Trash2 size={20} /></span>
                         <span className="tool-label">{t('note.delete')}</span>
