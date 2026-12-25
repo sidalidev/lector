@@ -392,6 +392,21 @@ export default function Livret({ texte, nom, filePath, dirPath, rootDirPath, onC
   )
 }
 
+// Suivi d'un livret envoyé d'un clic : une lecture de la file toutes les 2 s, 30 min au plus.
+const SUIVI_PAS = 2000
+const SUIVI_MAX = 30 * 60 * 1000
+const SOUCIS = ['jam', 'paper', 'cover', 'ink', 'paused', 'offline']
+
+function messageSuivi(suivi) {
+  const printer = suivi.affichage
+  if (suivi.phase === 'sending') return t('booklet.sending', { printer })
+  if (suivi.phase === 'sent') return t('booklet.sent', { printer })
+  if (suivi.phase === 'done') return t('booklet.printed', { printer })
+  if (suivi.phase === 'canceled') return t('booklet.canceled')
+  if (suivi.phase === 'failed') return t('booklet.printFailed', { printer })
+  return t(SOUCIS.includes(suivi.souci) ? `booklet.trouble.${suivi.souci}` : 'booklet.printing', { printer })
+}
+
 // Le livret ouvert tient dans la fenêtre, avec sa barre et ses réglages.
 const echelleDuLivre = () => Math.min((window.innerWidth * 0.92) / (PAGE_W * 2), (window.innerHeight - 230) / PAGE_H, 1.3)
 
@@ -404,6 +419,10 @@ function Livre({ mise, reliure, onClose }) {
   const [tournees, setTournees] = useState(0)
   const [sortie, setSortie] = useState(null) // 'print' | 'pdf' pendant l'impression
   const desktop = !!window.lectorDesktop
+  // Sur le Mac : l'imprimante par défaut, quand elle sort le livret d'un clic
+  // (elle sait faire le recto verso), puis où en est le travail envoyé.
+  const [imprimante, setImprimante] = useState(null) // { nom, affichage }
+  const [suivi, setSuivi] = useState(null) // { phase, affichage, imprimante, travail, souci }
   // Pendant l'impression, seules les feuilles gardent le texte : un diagramme
   // renvoie à ses flèches par leur identifiant, qui doit désigner une copie imprimée.
   const htmlEcran = sortie ? '' : html
@@ -414,6 +433,49 @@ function Livre({ mise, reliure, onClose }) {
     window.addEventListener('resize', maj)
     return () => window.removeEventListener('resize', maj)
   }, [])
+
+  useEffect(() => {
+    let annule = false
+    Promise.resolve(window.lectorDesktop?.imprimanteLivret?.())
+      .then((r) => { if (!annule && r?.ok && r.nom) setImprimante({ nom: r.nom, affichage: r.affichage || r.nom }) })
+      .catch(() => {})
+    return () => { annule = true }
+  }, [])
+
+  // Le travail est suivi dans la file de l'imprimante tant que le livret reste
+  // ouvert : terminé, ou arrêté (papier, bourrage, capot, encre, injoignable).
+  // Un arrêt n'est annoncé qu'à la deuxième lecture d'affilée : la file garde un
+  // instant l'état du travail d'avant.
+  const phase = suivi?.phase
+  const fileSuivie = suivi?.imprimante
+  const travailSuivi = suivi?.travail
+  useEffect(() => {
+    if (phase !== 'printing') return undefined
+    let arrete = false
+    let dernier = null
+    const debut = Date.now()
+    const pour = (maj) => setSuivi((s) => (s?.phase === 'printing' && s.travail === travailSuivi ? maj(s) : s))
+    const lire = async () => {
+      const r = await Promise.resolve(window.lectorDesktop?.suivreImpression?.({ imprimante: fileSuivie, travail: travailSuivi })).catch(() => null)
+      if (arrete || !r?.ok) return
+      if (r.fini) { pour((s) => ({ ...s, phase: 'done', souci: null })); return }
+      const confirme = r.souci && r.souci === dernier
+      dernier = r.souci || null
+      if (!r.souci) pour((s) => (s.souci ? { ...s, souci: null } : s))
+      else if (confirme) pour((s) => (s.souci === r.souci ? s : { ...s, souci: r.souci }))
+    }
+    const minuterie = setInterval(() => {
+      if (Date.now() - debut > SUIVI_MAX) { clearInterval(minuterie); return }
+      lire()
+    }, SUIVI_PAS)
+    return () => { arrete = true; clearInterval(minuterie) }
+  }, [phase, fileSuivie, travailSuivi])
+
+  const annulerImpression = async () => {
+    if (suivi?.phase !== 'printing') return
+    const r = await Promise.resolve(window.lectorDesktop?.annulerImpression?.({ imprimante: suivi.imprimante, travail: suivi.travail })).catch(() => null)
+    if (r?.ok) setSuivi((s) => (s?.phase === 'printing' ? { ...s, phase: 'canceled', souci: null } : s))
+  }
 
   const aller = (n) => setTournees(Math.max(0, Math.min(L, n)))
   useEffect(() => {
@@ -427,9 +489,14 @@ function Livre({ mise, reliure, onClose }) {
   })
 
   // Imprimer ou enregistrer en PDF : les feuilles sont dessinées d'abord, puis Lector
-  // (sur le Mac) ou le navigateur prend la main.
-  const sortir = (genre) => {
+  // (sur le Mac) ou le navigateur prend la main. Sur le Mac, le livret part d'un
+  // clic sur l'imprimante par défaut ; « Other printer » ouvre la fenêtre du système.
+  const sortir = (genre, { fenetre = false } = {}) => {
+    const directe = genre === 'print' && !fenetre ? imprimante : null
     setSortie(genre)
+    // La fenêtre du système prend le relais : l'ancien message ne dit plus rien de vrai.
+    if (directe) setSuivi({ phase: 'sending', affichage: directe.affichage })
+    else if (genre === 'print') setSuivi(null)
     let fini = false
     const fin = () => {
       if (fini) return
@@ -441,9 +508,20 @@ function Livre({ mise, reliure, onClose }) {
     setTimeout(async () => {
       document.body.classList.add('lv-imprime')
       const bureau = window.lectorDesktop
-      const viaBureau = genre === 'pdf' ? bureau?.pdfLivret : bureau?.imprimerLivret
-      if (viaBureau) {
-        try { await viaBureau(nom.replace(/`/g, '')) } finally { fin() }
+      if (directe) {
+        let r = null
+        try { r = await bureau.imprimerLivret({ imprimante: directe.nom }) } catch { /* r reste null : échec */ } finally { fin() }
+        setSuivi(r?.ok
+          ? { phase: Number.isInteger(r.travail) ? 'printing' : 'sent', affichage: directe.affichage, imprimante: r.imprimante, travail: r.travail, souci: null }
+          : { phase: 'failed', affichage: directe.affichage })
+        return
+      }
+      if (genre === 'pdf' && bureau?.pdfLivret) {
+        try { await bureau.pdfLivret(nom.replace(/`/g, '')) } finally { fin() }
+        return
+      }
+      if (genre === 'print' && bureau?.imprimerLivret) {
+        try { await bureau.imprimerLivret() } finally { fin() }
         return
       }
       window.addEventListener('afterprint', fin)
@@ -487,8 +565,17 @@ function Livre({ mise, reliure, onClose }) {
         <button className="lv-imprimer" onClick={() => sortir('print')} disabled={!!sortie}><Printer size={16} />{t('booklet.print')}</button>
         <button className="lv-texte" onClick={() => sortir('pdf')} disabled={!!sortie}><FileDown size={16} />{t('booklet.savePdf')}</button>
       </div>
+      {/* Sur le Mac, la ligne du suivi garde sa place : rien ne saute quand elle se remplit. */}
+      {desktop && (
+        <div className={`lv-suivi${suivi?.souci || suivi?.phase === 'failed' ? ' souci' : ''}`} role="status" aria-live="polite">
+          {suivi && <span>{messageSuivi(suivi)}</span>}
+          {suivi?.phase === 'printing' && <button className="lv-lien" onClick={annulerImpression}>{t('booklet.cancelPrint')}</button>}
+        </div>
+      )}
       <div className="lv-sous">
-        {t('booklet.sheets', { pages: pages.length, sheets: S })} · {t('booklet.printHint')}
+        {t('booklet.sheets', { pages: pages.length, sheets: S })} · {imprimante
+          ? <>{t('booklet.directHint', { printer: imprimante.affichage })} · <button className="lv-lien" onClick={() => sortir('print', { fenetre: true })} disabled={!!sortie}>{t('booklet.otherPrinter')}</button></>
+          : t('booklet.printHint')}
         <br />
         {sortie === 'pdf' && !desktop ? t('booklet.pdfWeb') : t(reliure === 'couture' ? 'booklet.bindSewing' : 'booklet.bindStaples')}
       </div>

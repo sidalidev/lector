@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.7 (2026-12-25)
+
+- Mac: Print booklet prints at once on your default printer, two-sided and in color, without the print window. Under the button, Lector says where the booklet is: printing, printed, or stopped because the printer is out of paper, jammed, has a cover open, is out of ink, is paused or cannot be reached. Cancel stops it while it waits or prints.
+- Mac: Other printer, under the booklet, opens the print window as before. Print booklet opens it too when no default printer is set, or when yours cannot print on both sides.
+
 ## 2.4.6 (2026-12-21)
 
 - Pinned notes stay at the top of the list, on the phone and on the computer. Swipe a note to the right, touch and hold it, or use the menu when it is open; on the computer, right-click it in the list. The pin lives in the note itself (`pinned: true` in its front matter, hidden in the editor), so it follows the note to every device and survives a rename.

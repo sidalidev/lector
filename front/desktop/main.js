@@ -21,6 +21,7 @@ const { SyncManager } = require('./sync-manager')
 const { ChaineDesktop } = require('./chaine-desktop')
 const { poserIcone } = require('./icone-dossier')
 const { serveurDeFichiers } = require('./app-embarquee')
+const { creerImpressionLivret } = require('./impression-livret')
 
 if (process.env.LECTOR_TEST_USER_DATA) {
   app.setPath('userData', process.env.LECTOR_TEST_USER_DATA)
@@ -382,10 +383,24 @@ const refus = { ok: false, code: 'FORBIDDEN' }
 ipcMain.handle('bureau:mots', (event) => (depuisInterface(event) ? chaineDesktop.motsPourInterface() : refus))
 ipcMain.handle('bureau:connectee', (event, chainId) => (depuisInterface(event) ? chaineDesktop.marquerInterfaceConnectee(String(chainId || '')) : refus))
 // Livret : les feuilles sortent en A4 paysage, recto verso (bord long, le réglage
-// par défaut : les versos sont déjà tournés pour lui), sans marge. La fenêtre d'impression s'ouvre déjà réglée ; l'utilisateur
-// n'a plus qu'à choisir l'imprimante.
-ipcMain.handle('bureau:imprimer-livret', (event) => {
+// par défaut : les versos sont déjà tournés pour lui), sans marge.
+// D'un clic sur l'imprimante par défaut, quand elle sait faire le recto verso
+// (impression-livret.js) : pas de fenêtre, puis l'interface suit le travail et
+// peut l'annuler. Sinon, ou pour une autre imprimante, la fenêtre d'impression
+// s'ouvre déjà réglée ; l'utilisateur n'a plus qu'à choisir l'imprimante.
+const impressionLivret = creerImpressionLivret()
+ipcMain.handle('bureau:imprimante-livret', async (event) => {
   if (!depuisInterface(event)) return refus
+  const imprimante = await impressionLivret.imprimante().catch(() => null)
+  return imprimante ? { ok: true, ...imprimante } : { ok: false, code: 'NO_PRINTER' }
+})
+ipcMain.handle('bureau:imprimer-livret', async (event, options) => {
+  if (!depuisInterface(event)) return refus
+  if (options && typeof options === 'object' && options.imprimante) {
+    const r = await impressionLivret.imprimer(event.sender, options.imprimante)
+    debugLog('Booklet print, direct: ' + (r.ok ? `sent, job ${r.travail ?? 'not found'}` : r.code))
+    return r
+  }
   return new Promise((resolve) => {
     event.sender.print(
       { silent: false, color: true, printBackground: true, landscape: true, pageSize: 'A4', duplexMode: 'longEdge', margins: { marginType: 'none' } },
@@ -395,6 +410,13 @@ ipcMain.handle('bureau:imprimer-livret', (event) => {
       },
     )
   })
+})
+ipcMain.handle('bureau:suivre-impression', (event, suivi) => (depuisInterface(event) ? impressionLivret.suivre(suivi) : refus))
+ipcMain.handle('bureau:annuler-impression', async (event, suivi) => {
+  if (!depuisInterface(event)) return refus
+  const r = await impressionLivret.annuler(suivi)
+  debugLog('Booklet print: ' + (r.ok ? 'canceled' : `cancel refused (${r.code})`))
+  return r
 })
 // Livret en PDF : les mêmes feuilles que l'impression, enregistrées où
 // l'utilisateur choisit (Documents par défaut), puis montrées dans le Finder.

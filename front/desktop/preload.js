@@ -14,8 +14,18 @@ if (ORIGINE && window.location.origin === ORIGINE) {
     chaineConnectee: (chainId) => ipcRenderer.invoke('bureau:connectee', chainId),
     /** L'utilisateur a créé sa clé ou s'est connecté : ce Mac garde la même chaîne (s'il n'en a pas). */
     garderChaine: (mots) => ipcRenderer.invoke('bureau:garder', mots),
-    /** Imprime le livret affiché : fenêtre d'impression déjà réglée (A4 paysage, recto verso sur le bord court). */
-    imprimerLivret: () => ipcRenderer.invoke('bureau:imprimer-livret'),
+    /** L'imprimante par défaut, si elle peut sortir le livret d'un clic : { ok, nom, affichage } ou { ok: false }. */
+    imprimanteLivret: () => ipcRenderer.invoke('bureau:imprimante-livret'),
+    /**
+     * Imprime le livret affiché (A4 paysage, couleur, recto verso sur le bord long).
+     * Avec { imprimante } : tout de suite, sans fenêtre, et renvoie { ok, imprimante, travail }.
+     * Sans : la fenêtre d'impression du système s'ouvre, déjà réglée.
+     */
+    imprimerLivret: (options) => ipcRenderer.invoke('bureau:imprimer-livret', options && typeof options === 'object' ? { imprimante: options.imprimante } : undefined),
+    /** Où en est un livret envoyé d'un clic : { ok, fini, souci }. */
+    suivreImpression: (suivi) => ipcRenderer.invoke('bureau:suivre-impression', { imprimante: suivi?.imprimante, travail: suivi?.travail }),
+    /** Annule un livret envoyé d'un clic, tant qu'il est dans la file. */
+    annulerImpression: (suivi) => ipcRenderer.invoke('bureau:annuler-impression', { imprimante: suivi?.imprimante, travail: suivi?.travail }),
     /** Enregistre le livret affiché en PDF (feuilles A4 prêtes à imprimer), où l'utilisateur choisit. */
     pdfLivret: (nom) => ipcRenderer.invoke('bureau:pdf-livret', nom),
   })
